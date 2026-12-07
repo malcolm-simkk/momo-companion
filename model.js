@@ -192,19 +192,18 @@ function createMomo(canvas, bytes) {
       elements: buffer(new Uint16Array(idx), gl.ELEMENT_ARRAY_BUFFER), count: idx.length, rig, zone, color: furColor, metal: 0, skin: white, lids: white, textured: 0};
   }
   // Fill positions from fn(u,v), derive smooth normals and soft underside shading, then upload.
-  function fillMesh(M, fn) {
+  function fillMesh(M, fn, normalFn, shadeFn) {
     const {NU, NV, pos, nor, occ} = M, at = (i, j) => (j * (NU + 1) + i) * 3;
     for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) pos.set(fn(i / NU, j / NV), at(i, j));
     for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
       const P = k => [pos[k], pos[k + 1], pos[k + 2]];
       const du = v3.sub(P(at((i + 1) % NU, j)), P(at((i - 1 + NU) % NU, j)));
       const dv = v3.sub(P(at(i, Math.min(NV, j + 1))), P(at(i, Math.max(0, j - 1))));
-      let nn = v3.norm(v3.cross(dv, du));
+      let nn = normalFn ? normalFn(P(at(i, j))) : v3.norm(v3.cross(dv, du));
       if (Math.hypot(...v3.cross(dv, du)) < 1e-9) nn = v3.norm(v3.sub(P(at(i, j)), P(at(0, j === 0 ? 1 : NV - 1))));
       nor.set(nn, at(i, j));
-      const sh = .7 + .3 * (nn[1] * .5 + .5); occ.set([sh, sh, sh], at(i, j));
+      const sh = (.7 + .3 * (nn[1] * .5 + .5)) * (shadeFn ? shadeFn(j / NV) : 1); occ.set([sh, sh, sh], at(i, j));
     }
-    for (let i = 0; i <= NU; i++) { const k = at(i, NV); nor.set(nor.subarray(at(0, NV), at(0, NV) + 3), k); }
     gl.bindBuffer(gl.ARRAY_BUFFER, M.attributes[0]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pos);
     gl.bindBuffer(gl.ARRAY_BUFFER, M.attributes[1]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, nor);
     gl.bindBuffer(gl.ARRAY_BUFFER, M.attributes[3]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, occ);
@@ -212,17 +211,20 @@ function createMomo(canvas, bytes) {
   // Torso: [z, centre y, half width, top, bottom].
   const TORSO = [[-1.86, 1.72, .03, .03, .03], [-1.68, 1.74, .64, .58, .54], [-1.3, 1.78, .96, .82, .84], [-.8, 1.8, 1.02, .82, .9], [-.2, 1.78, 1.0, .8, .9],
     [.4, 1.84, .98, .82, .9], [.9, 2.02, .86, .78, .82], [1.22, 2.28, .64, .62, .58], [1.42, 2.52, .46, .45, .42], [1.54, 2.68, .05, .05, .05]];
-  const torsoMesh = gridMesh(40, 48, 20, 3, false);
+  const torsoMesh = gridMesh(56, 64, 20, 3, false);
   fillMesh(torsoMesh, (u, v) => {
     const [z, yc, rx, rt, rb] = catmull(TORSO, v), a = u * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
     const sp = (x, e) => Math.sign(x) * Math.abs(x) ** e;
     return [rx * sp(s, .88), yc + sp(c, .9) * (rb + (rt - rb) * (.5 + .5 * c)), z];
   });
   function tubeFn(keys, radii) {
+    let lv = -1, c, n1, n2, r;
     return (u, v) => {
-      const c = catmull(keys, v), d = v3.norm(v3.sub(catmull(keys, Math.min(1, v + .01)), catmull(keys, Math.max(0, v - .01))));
-      const n1 = v3.norm(v3.cross(d, [1, 0, 0])), n2 = v3.cross(n1, d);
-      const r = catmull(radii.map(x => [x]), v)[0] * Math.sqrt(Math.min(1, Math.min(v, 1 - v) * 10)) + .002, a = u * Math.PI * 2;
+      if (v !== lv) {
+      lv = v; c = catmull(keys, v); const d = v3.norm(v3.sub(catmull(keys, Math.min(1, v + .01)), catmull(keys, Math.max(0, v - .01))));
+      n1 = v3.norm(v3.cross(d, [1, 0, 0])); n2 = v3.cross(n1, d);
+      const e = Math.min(v, 1 - v), cap = e < .08 ? Math.sqrt(1 - ((.08 - e) / .08) ** 2) : 1; r = catmull(radii.map(x => [x]), v)[0] * cap + .002; }
+      const a = u * Math.PI * 2;
       return v3.add(c, v3.add(v3.mul(n1, r * Math.cos(a)), v3.mul(n2, r * Math.sin(a) * 1.04)));
     };
   }
@@ -236,8 +238,13 @@ function createMomo(canvas, bytes) {
   }
   const LEGS = [
     {side: -1, front: false, off: 0}, {side: -1, front: true, off: .25}, {side: 1, front: false, off: .5}, {side: 1, front: true, off: .75}
-  ].map(l => Object.assign(l, {mesh: gridMesh(14, 30, 21, 4, true)}));
-  const tailMesh = gridMesh(12, 30, 21, 5, true);
+  ].map(l => Object.assign(l, {mesh: gridMesh(20, 36, 21, 4, true), paw: gridMesh(16, 12, 21, 4, true)}));
+  const tailMesh = gridMesh(16, 36, 21, 5, true);
+  const legShade = v => .78 + .22 * Math.min(1, v * 4);
+  function bean(M, c, r) {
+    fillMesh(M, (u, v) => { const a = u * Math.PI * 2, b = (v - .5) * Math.PI; return [c[0] + r[0] * Math.cos(b) * Math.sin(a), c[1] + r[1] * Math.sin(b) * -1, c[2] + r[2] * Math.cos(b) * Math.cos(a)]; },
+      p => v3.norm([(p[0] - c[0]) / r[0] ** 2, (p[1] - c[1]) / r[1] ** 2, (p[2] - c[2]) / r[2] ** 2]));
+  }
   function poseWalker(s) {
     const amt = s.stride || 0, SL = (s.strideLen || .75), run = s.run ? 1 : 0, ph = (s.gait || 0) / (Math.PI * 2), duty = run ? .45 : .62;
     for (const l of LEGS) {
@@ -248,18 +255,20 @@ function createMomo(canvas, bytes) {
       if (l.front) {
         const R = [sx * .48, 1.45, .84], foot = [sx * .46, fy * amt, .98 + fz * amt], W = v3.add(foot, [0, .17, -.04]);
         const E = ik(R, W, .66, .66, -1);
-        fillMesh(l.mesh, tubeFn([v3.add(R, [0, .3, -.06]), R, E, W, v3.add(foot, [0, .08, .07]), v3.add(foot, [0, .07, .22])], [.46, .42, .32, .25, .26, .22]));
+        fillMesh(l.mesh, tubeFn([v3.add(R, [0, .55, -.08]), v3.add(R, [0, .25, -.03]), R, E, W, v3.add(foot, [0, .13, .06])], [.26, .4, .42, .31, .24, .22]), null, legShade);
+        bean(l.paw, v3.add(foot, [0, .13, .12]), [.27, .14, .32]);
       } else {
         const R = [sx * .55, 1.55, -1.05], foot = [sx * .52, fy * amt, -1.1 + fz * amt], H = v3.add(foot, [0, .45, -.18]);
         const K = ik(R, H, .62, .6, 1);
-        fillMesh(l.mesh, tubeFn([v3.add(R, [0, .32, .06]), R, K, H, v3.add(foot, [0, .08, -.02]), v3.add(foot, [0, .07, .18])], [.6, .54, .38, .25, .25, .21]));
+        fillMesh(l.mesh, tubeFn([v3.add(R, [0, .55, .08]), v3.add(R, [0, .25, .04]), R, K, H, v3.add(foot, [0, .13, .02])], [.3, .52, .55, .37, .24, .21]), null, legShade);
+        bean(l.paw, v3.add(foot, [0, .13, .1]), [.26, .14, .31]);
       }
     }
     const t = (s.time || 0), sw = s.tailSway || 0, lf = s.tailLift || 0, wv = k => Math.sin(t * 2.2 - k * 2.4) * .18 * k;
     const keys = [[0, 2.3, -1.5], [sw * .2 + wv(.2), 2.45, -1.85], [sw * .45 + wv(.45), 2.7 + lf * .2, -2.0], [sw * .7 + wv(.7), 3.25 + lf * .3, -1.95], [sw * .85 + wv(.85), 3.58 + lf * .3, -1.7], [sw + wv(1), 3.6 + lf * .3, -1.45]];
     fillMesh(tailMesh, tubeFn(keys, [.3, .27, .24, .21, .17, .12]));
   }
-  const walker = [torsoMesh, ...LEGS.map(l => l.mesh), tailMesh];
+  const walker = [torsoMesh, ...LEGS.flatMap(l => [l.mesh, l.paw]), tailMesh];
   const mouth = fan([.32, .06, .09]), tongue = fan([.80, .42, .47]);
   const MOUTH_TOP = 3.53;
   function shapeFan(f, cx, cy, rx, ry, lift) {
