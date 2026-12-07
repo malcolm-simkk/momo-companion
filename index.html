@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Momo’s Nook — talk to Momo the cat</title>
+<meta name="description" content="Momo is a little 3D cat in glasses and a scarf. Poke him, stroke him, feed him, play yarn, and talk — he repeats what you say.">
+<meta name="theme-color" content="#3b2a26">
+<link rel="icon" href="signature.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" class="day">
+  <!-- The room -->
+  <div class="room" aria-hidden="true">
+    <div class="wall"></div>
+    <svg class="window" viewBox="0 0 200 250">
+      <defs>
+        <linearGradient id="skyDay" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fc3d9"/><stop offset="1" stop-color="#f3dcc0"/></linearGradient>
+        <linearGradient id="skyDusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d5a8a"/><stop offset=".55" stop-color="#d98a7a"/><stop offset="1" stop-color="#f6c48c"/></linearGradient>
+        <linearGradient id="skyNight" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1838"/><stop offset="1" stop-color="#2a3566"/></linearGradient>
+        <clipPath id="pane"><path d="M30 230V90a70 70 0 0 1 140 0v140z"/></clipPath>
+      </defs>
+      <g clip-path="url(#pane)">
+        <rect class="sky day-only" x="0" y="0" width="200" height="250" fill="url(#skyDay)"/>
+        <rect class="sky dusk-only" x="0" y="0" width="200" height="250" fill="url(#skyDusk)"/>
+        <rect class="sky night-only" x="0" y="0" width="200" height="250" fill="url(#skyNight)"/>
+        <g class="day-only" fill="#fffaf2" opacity=".9"><ellipse cx="70" cy="95" rx="26" ry="9"/><ellipse cx="84" cy="88" rx="16" ry="10"/><ellipse cx="138" cy="140" rx="22" ry="7"/></g>
+        <circle class="dusk-only" cx="120" cy="190" r="26" fill="#ffd9a0" opacity=".9"/>
+        <g class="night-only"><circle cx="128" cy="78" r="15" fill="#f5ecd2"/><circle cx="135" cy="73" r="13" fill="#1a2449"/>
+          <g fill="#f5ecd2"><circle cx="60" cy="70" r="1.6"/><circle cx="90" cy="120" r="1.2"/><circle cx="150" cy="150" r="1.4"/><circle cx="70" cy="170" r="1"/><circle cx="110" cy="45" r="1.1"/></g></g>
+        <path d="M30 200c25-12 45-6 70-14s50-4 70-12v56H30z" fill="#8aa07a" opacity=".55"/>
+      </g>
+      <path d="M30 230V90a70 70 0 0 1 140 0v140z" fill="none" stroke="#fbf3e6" stroke-width="9"/>
+      <path d="M100 22v208M30 140h140" stroke="#fbf3e6" stroke-width="6"/>
+      <rect x="18" y="228" width="164" height="12" rx="4" fill="#f6ead8"/>
+      <path class="curtain" d="M10 6h44c-6 60 6 120-4 236H6C16 150 2 70 10 6z"/>
+      <path class="curtain" d="M190 6h-44c6 60-6 120 4 236h44c-10-92 4-172-4-236z"/>
+      <rect x="2" y="0" width="196" height="8" rx="4" fill="#b98f5e"/>
+    </svg>
+    <div class="frame"><img src="signature.png" alt=""></div>
+    <svg class="shelf" viewBox="0 0 160 120">
+      <rect x="0" y="92" width="160" height="9" rx="2" fill="#b4875f"/>
+      <rect x="10" y="40" width="14" height="52" rx="2" fill="#6e4256"/><rect x="25" y="48" width="12" height="44" rx="2" fill="#d8b07c"/><rect x="38" y="34" width="15" height="58" rx="2" fill="#8a6a52"/><rect x="54" y="52" width="11" height="40" rx="2" transform="rotate(12 60 92)" fill="#a7b18f"/>
+      <path d="M112 92h30l-4-26h-22z" fill="#c9845f"/>
+      <g fill="#7f9a6c"><path d="M127 66c-12-6-20-22-14-34 8 8 14 20 14 34z"/><path d="M127 66c4-16 14-26 26-26-2 14-12 24-26 26z"/><path d="M127 66c-2-18 2-34 8-44 6 14 2 32-8 44z" fill="#93ad7e"/></g>
+    </svg>
+    <div class="floor"></div>
+    <svg class="lamp" viewBox="0 0 120 400">
+      <ellipse class="glow" cx="60" cy="70" rx="90" ry="90" fill="url(#lampGlow)"/>
+      <defs><radialGradient id="lampGlow"><stop offset="0" stop-color="#ffe2a6" stop-opacity=".75"/><stop offset="1" stop-color="#ffe2a6" stop-opacity="0"/></radialGradient></defs>
+      <rect x="56" y="90" width="7" height="290" rx="3" fill="#4a3530"/>
+      <ellipse cx="60" cy="384" rx="34" ry="8" fill="#4a3530"/>
+      <path class="shade" d="M24 92 38 22h44l14 70z"/>
+    </svg>
+    <svg class="plant" viewBox="0 0 120 170">
+      <g fill="#6f8c5e"><path d="M60 110C30 100 10 70 14 36c22 16 40 42 46 74z"/><path d="M60 110c6-34 28-62 54-70-2 32-24 60-54 70z"/><path d="M60 112C52 76 56 34 72 6c10 30 4 72-12 106z" fill="#86a273"/></g>
+      <path d="M30 108h60l-8 58H38z" fill="#e3c9a8"/><rect x="26" y="104" width="68" height="10" rx="4" fill="#d4b58f"/>
+    </svg>
+    <div class="rug"></div>
+    <div class="night-veil"></div>
+  </div>
+
+  <div class="shadow" aria-hidden="true"></div>
+  <img id="portrait" src="calm.png" alt="" hidden>
+  <canvas id="momo" tabindex="0" aria-label="Momo the cat. Tap his head, belly, paw or tail. Drag across his head to stroke him. Drag elsewhere to turn him around."></canvas>
+  <div id="fx" aria-hidden="true"></div>
+  <div class="yarn" hidden aria-hidden="true"></div>
+
+  <div id="bubble" role="status" aria-live="polite"><span id="line"></span></div>
+  <div id="listening" hidden><span class="dot"></span><span id="listenText">Listening… say something!</span></div>
+
+  <!-- HUD -->
+  <header class="hud">
+    <div class="brand"><img src="signature.png" alt=""><span>Momo</span>
+      <div class="level" title="Friendship level"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 3 5 6.6 5c2.2 0 3.6 1.3 5.4 3.2C13.8 6.3 15.2 5 17.4 5 21 5 23.1 8.6 21.6 11.9 19.5 16.4 12 21 12 21z"/></svg><b id="lvl">1</b><i><em id="xpbar"></em></i></div>
+    </div>
+    <div class="needs">
+      <div class="need" id="need-fullness" title="Tummy"><svg class="ring" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><circle class="val" cx="24" cy="24" r="20"/></svg>
+        <svg class="ico" viewBox="0 0 24 24"><path d="M3 12c3-4 7-6 11-6 3 0 5 2 6 3l3-3v12l-3-3c-1 1-3 3-6 3-4 0-8-2-11-6z"/><circle cx="15.5" cy="10.5" r="1.1" fill="#fff"/></svg><span>Tummy</span></div>
+      <div class="need" id="need-joy" title="Joy"><svg class="ring" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><circle class="val" cx="24" cy="24" r="20"/></svg>
+        <svg class="ico" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 3 5 6.6 5c2.2 0 3.6 1.3 5.4 3.2C13.8 6.3 15.2 5 17.4 5 21 5 23.1 8.6 21.6 11.9 19.5 16.4 12 21 12 21z"/></svg><span>Joy</span></div>
+      <div class="need" id="need-energy" title="Energy"><svg class="ring" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><circle class="val" cx="24" cy="24" r="20"/></svg>
+        <svg class="ico" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><span>Energy</span></div>
+    </div>
+    <div class="tools">
+      <button id="help" class="round small" aria-label="How to play"><svg viewBox="0 0 24 24"><path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.4-1.5 1.2-1.5 2.2V15"/><circle cx="12" cy="18.5" r="1.2" fill="currentColor" stroke="none"/></svg></button>
+      <button id="sound" class="round small" aria-pressed="true" aria-label="Sound on"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/><path class="waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="mute" d="M16 9l6 6M22 9l-6 6"/></svg></button>
+    </div>
+  </header>
+
+  <!-- Food tray -->
+  <div class="tray" id="tray" hidden>
+    <button data-food="fish"><svg viewBox="0 0 48 48"><path d="M5 24c6-8 14-11 21-11 6 0 10 3 13 6l5-6v22l-5-6c-3 3-7 6-13 6-7 0-15-3-21-11z" fill="#e59b7a"/><path d="M26 13c-3 4-3 18 0 22" stroke="#c97b5c" stroke-width="2" fill="none"/><circle cx="14" cy="22" r="2" fill="#3b2a26"/></svg><span>Salmon</span></button>
+    <button data-food="milk"><svg viewBox="0 0 48 48"><path d="M14 16h20v26a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z" fill="#fbf7ef" stroke="#c9b8a5" stroke-width="2"/><path d="M14 16l4-9h12l4 9z" fill="#9fc3d9"/><rect x="18" y="24" width="12" height="9" rx="2" fill="#9fc3d9"/></svg><span>Milk</span></button>
+    <button data-food="cookie"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="17" fill="#d8a46c"/><g fill="#5a3a2c"><circle cx="18" cy="18" r="2.6"/><circle cx="29" cy="20" r="2.2"/><circle cx="22" cy="30" r="2.4"/><circle cx="31" cy="30" r="1.8"/></g></svg><span>Cookie</span></button>
+    <button data-food="chili"><svg viewBox="0 0 48 48"><path d="M30 12c-4 2-6 8-9 15-3 7-8 11-14 13 10 4 22 0 26-12 2-6 1-12-3-16z" fill="#d6463d"/><path d="M30 12c1-4 4-6 8-6M28 13c2 1 5 1 6-1" stroke="#6f8c5e" stroke-width="3" fill="none" stroke-linecap="round"/></svg><span>Chili</span></button>
+  </div>
+
+  <form class="chat" id="chat" hidden>
+    <input id="say" maxlength="160" autocomplete="off" placeholder="Type to Momo — he’ll answer or repeat it" aria-label="Say something to Momo">
+    <button class="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z" fill="currentColor" stroke="none"/></svg></button>
+  </form>
+
+  <!-- Dock -->
+  <nav class="dock" aria-label="Actions">
+    <button class="act" data-act="feed" aria-controls="tray"><span class="disc"><svg viewBox="0 0 24 24"><path d="M3 12c3-4 7-6 11-6 3 0 5 2 6 3l3-3v12l-3-3c-1 1-3 3-6 3-4 0-8-2-11-6z" fill="currentColor" stroke="none"/></svg></span><span>Feed</span></button>
+    <button class="act" data-act="play"><span class="disc"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M5 9c5 0 10 3 13 9M6 15c4-1 9 0 12-3M9 4c1 5 5 9 11 10"/></svg></span><span>Play</span></button>
+    <button class="act talk" data-act="talk" aria-pressed="false"><span class="disc"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></span><span>Talk</span></button>
+    <button class="act" data-act="chat" aria-controls="chat"><span class="disc"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></span><span>Chat</span></button>
+    <button class="act" data-act="lights" aria-pressed="false"><span class="disc"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.2 1 2V16h5v-.1c0-.8.4-1.6 1-2A6 6 0 0 0 12 3z"/></svg></span><span id="lightsLabel">Lights</span></button>
+  </nav>
+
+  <div class="sheet" id="sheet" hidden>
+    <div class="card" role="dialog" aria-labelledby="sheetTitle">
+      <h2 id="sheetTitle">Ways to play with Momo</h2>
+      <ul>
+        <li><b>Talk</b> — switch on the mic and speak. Momo listens, then repeats you in his squeaky voice.</li>
+        <li><b>Stroke</b> — drag across his head. Keep going and he purrs.</li>
+        <li><b>Poke</b> — tap his head, belly, ears, paw (high five!) or tail (careful).</li>
+        <li><b>Turn him</b> — drag beside him to spin him round in 3D.</li>
+        <li><b>Feed</b>, <b>Play</b> yarn, or turn the <b>Lights</b> off for a nap.</li>
+        <li>Look after his Tummy, Joy and Energy, and your friendship level grows.</li>
+      </ul>
+      <p class="fine">Voice never leaves your device: the recording is played back once and thrown away.</p>
+      <button class="pill" id="sheetClose">Got it</button>
+    </div>
+  </div>
+
+  <div class="start" id="start">
+    <div class="startCard">
+      <img src="signature.png" alt="">
+      <h1>Momo’s Nook</h1>
+      <p>A small cat with big glasses. Poke him, stroke him, feed him — and talk, he’ll repeat every word.</p>
+      <button class="pill big" id="go" disabled>Say hello to Momo</button>
+      <p class="fine" id="loadNote">Warming up the room…</p>
+    </div>
+  </div>
+</div>
+<script src="model.js?v=2"></script>
+<script src="momo-audio.js?v=2"></script>
+<script src="companion.js?v=2"></script>
+</body>
+</html>
