@@ -491,7 +491,7 @@
         if (Math.abs(w.face - faceT) < .12) {
           run = !!step.run; moving = true;
           const sp = (run ? 3.6 : 1.6) * clamp(.5 + care.energy / 100, .6, 1.2);
-          w.x += dir * Math.min(Math.abs(dx), sp * dt); w.gait += dt * (run ? 15 : 8.5);
+          w.speed = sp; w.x += dir * Math.min(Math.abs(dx), sp * dt); w.gait += dt * (run ? 15 : 8.5);
           if (Math.abs(step.x - w.x) < .01) w.plan.shift();
         }
       } else if (step.type === 'pause') {
@@ -567,9 +567,11 @@
       }
     }
     const w = S.walk, st = ease(w.stand);
-    p.stand = st; p.posX = w.x; p.gait = w.gait; p.stride = w.amt * (w.run ? 1.25 : 1);
+    p.walk = w.stand > .5 ? 1 : 0; p.posX = w.x; p.gait = w.gait; p.stride = w.amt; p.run = w.run; p.time = t;
+    p.strideLen = w.speed ? w.speed * (w.run ? .45 : .62) / ((w.run ? 15 : 8.5) / (Math.PI * 2)) : .75;
+    if (w.stand > .02 && w.stand < .98) { const k = w.stand; p.lift += .5 * Math.sin(Math.PI * k); p.squash += .06 * Math.sin(Math.PI * k * 2); }
     if (st > .01) {
-      p.lift += Math.abs(Math.sin(w.gait)) * .07 * w.amt; p.lean += Math.sin(w.gait) * .025 * w.amt;
+      p.lift += Math.abs(Math.cos(w.gait * 2)) * .035 * w.amt; p.lean += Math.sin(w.gait) * .015 * w.amt;
       p.headYaw = lerp(p.headYaw, 0, w.amt); p.headPitch = lerp(p.headPitch, -.05 + .03 * Math.sin(w.gait * 2), w.amt);
       if (!S.clip) { p.tailLift = .2 + .15 * Math.sin(t * 1.3); p.tailSway = .35 * Math.sin(t * (w.amt ? 3 : 1.4)); }
     }
