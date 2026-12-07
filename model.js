@@ -25,33 +25,63 @@ function createMomo(canvas, bytes) {
     attribute vec3 position,normal,occlusion;attribute vec2 uv;
     uniform vec2 scale,offset;
     uniform vec3 head;
-    uniform float yaw,part,paw,wave,breathe,squash,lift,lean,earL,earR,tailSway,tailLift;
+    uniform float yaw,part,paw,wave,breathe,squash,lift,lean,earL,earR,tailSway,tailLift,stand,posX,gait,stride;
     varying vec2 tex;varying vec3 N;varying float shade;
     mat2 rot(float t){return mat2(cos(t),sin(t),-sin(t),cos(t));}
+    // Four-legged pose: the torso tips forward around the rump until it is level.
+    const vec2 PIV=vec2(1.,-.4);
+    vec3 torso(vec3 p){p.yz=rot(stand*1.15)*(p.yz-PIV)+PIV;p.y+=stand*.95;return p;}
     void main(){
-      vec3 p=position,n=normal;
+      vec3 p=position,n=normal;bool done=false;
       if(part==3.){vec2 b=vec2(-.82,4.1);p.xy=rot(earL*.7)*(p.xy-b)+b;n.xy=rot(earL*.7)*n.xy;}
       if(part==4.){vec2 b=vec2(.82,4.1);p.xy=rot(-earR*.7)*(p.xy-b)+b;n.xy=rot(-earR*.7)*n.xy;}
-      if(part==2.){
-        vec2 s=vec2(2.5,.45);float a=-paw*1.45;
-        p.yz=rot(a)*(p.yz-s)+s;n.yz=rot(a)*n.yz;
-        p.x+=max(paw-.55,0.)*.55;vec2 sx=vec2(.45,2.5);p.xy=rot(wave*.35)*(p.xy-sx)+sx;n.xy=rot(wave*.35)*n.xy;
+      if(part==2.||part==12.){
+        float sd=part==2.?1.:-1.;
+        if(part==2.){
+          vec2 s=vec2(2.5,.45);float a=-paw*1.45;
+          p.yz=rot(a)*(p.yz-s)+s;n.yz=rot(a)*n.yz;
+          p.x+=max(paw-.55,0.)*.55;vec2 sx=vec2(.45,2.5);p.xy=rot(wave*.35)*(p.xy-sx)+sx;n.xy=rot(wave*.35)*n.xy;
+        }
+        vec3 S=vec3(.45*sd,2.5,.45),S2=torso(S);
+        vec3 q=p-S;q.y*=mix(1.,(S2.y-.03)/2.22,stand);q.z+=q.y*.3*stand;
+        float ph=gait+(part==2.?3.14159:0.),a=-stride*.42*sin(ph);
+        q.yz=rot(a)*q.yz;n.yz=rot(a)*n.yz;
+        p=S2+q;p.y+=max(0.,cos(ph))*.2*stride*smoothstep(1.2,.2,S2.y-p.y+1.);
+        done=true;
       }
-      if(part==5.){float s=smoothstep(.42,1.,uv.y);s*=s;p.y+=tailLift*s*.95;p.x+=tailSway*s*.55;p.z+=tailLift*s*.25;}
-      if(part==1.||part==3.||part==4.||part>5.5){
+      if(part==10.||part==11.){
+        float sd=part==10.?-1.:1.;
+        vec3 top=vec3(.55*sd,1.95,-.3),H=torso(vec3(.55*sd,.62,-.72));
+        float k=(H.y-.02)/1.85;vec3 q=(p-top)*vec3(1.,k,k);
+        float ph=gait+(part==11.?0.:3.14159),a=-stride*.45*sin(ph);
+        q.yz=rot(a)*q.yz;n.yz=rot(a)*n.yz;
+        p=H+q*max(stand,.001);p.y+=max(0.,cos(ph))*.2*stride;
+        done=true;
+      }
+      if(part==13.){
+        vec3 B=torso(vec3(0.,.5,-1.05));float w=uv.y;
+        vec3 q=p;q.xz=rot(tailSway*.6*w)*q.xz;q.yz=rot(-tailLift*.25*w)*q.yz;
+        p=B+q*max(stand,.001);done=true;
+      }
+      if(part==9.){vec3 c=vec3(sign(p.x)*.78,.5,.25);p=c+(p-c)*(1.-stand*.97);}
+      if(part==5.){vec3 b=vec3(-.33,.97,-1.22);p=b+(p-b)*(1.-stand*.98);
+        float s=smoothstep(.42,1.,uv.y);s*=s;p.y+=tailLift*s*.95;p.x+=tailSway*s*.55;p.z+=tailLift*s*.25;}
+      if(part==1.||part==3.||part==4.||part==6.){
         vec3 c=vec3(0.,2.95,0.);p-=c;
         p.xy=rot(head.z)*p.xy;n.xy=rot(head.z)*n.xy;
         p.yz=rot(head.y)*p.yz;n.yz=rot(head.y)*n.yz;
         p.xz=rot(head.x)*p.xz;n.xz=rot(head.x)*n.xz;
         p+=c;p.y+=breathe*.035;
-      }else{
+        p+=torso(c)-c+stand*vec3(0.,.55,.15);
+      }else if(!done){
         float w=smoothstep(.7,2.3,p.y)*(1.-smoothstep(2.7,3.3,p.y));
         p.xz*=1.+breathe*.03*w;
+        p=torso(p);n.yz=rot(stand*1.15)*n.yz;
       }
       p.y*=1.-squash;p.xz*=1.+squash*.55;
       p.xy=rot(lean)*p.xy;n.xy=rot(lean)*n.xy;
       p.y+=lift;
-      p.xz=rot(-yaw)*p.xz;n.xz=rot(-yaw)*n.xz;
+      p.xz=rot(-yaw)*p.xz;n.xz=rot(-yaw)*n.xz;p.x+=posX;
       p.yz=rot(-.038)*p.yz;n.yz=rot(-.038)*n.yz;
       gl_Position=vec4(p.xy*scale+offset,-p.z/6.,1.);N=n;tex=uv;shade=pow(occlusion.r,1./2.2);
     }`);
@@ -76,7 +106,7 @@ function createMomo(canvas, bytes) {
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program); gl.enable(gl.DEPTH_TEST);
-  const names = ['scale','offset','head','yaw','part','paw','wave','breathe','squash','lift','lean','earL','earR','tailSway','tailLift',
+  const names = ['scale','offset','head','yaw','part','paw','wave','breathe','squash','lift','lean','earL','earR','tailSway','tailLift','stand','posX','gait','stride',
     'skin','lids','base','tint','expression','textured','metal','picking','pickId','blush'];
   const uni = Object.fromEntries(names.map(k => [k, gl.getUniformLocation(program, k)]));
   const attrib = ['position','normal','uv','occlusion'].map(k => gl.getAttribLocation(program, k));
@@ -107,6 +137,9 @@ function createMomo(canvas, bytes) {
     if (/^Cupped ear -1/.test(name)) return 3;
     if (/^Cupped ear 1/.test(name)) return 4;
     if (/^Tail/.test(name)) return 5;
+    if (/^Folded hind leg/.test(name)) return 8;
+    if (/^Hind paw/.test(name)) return 9;
+    if (/^Foreleg and paw -1/.test(name)) return 12;
     if (group === 'paw') return 2;
     return group === 'head' ? 1 : 0;
   }
@@ -161,6 +194,31 @@ function createMomo(canvas, bytes) {
     return {pos, attributes: [buffer(pos, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW), buffer(normals, gl.ARRAY_BUFFER), buffer(uvs, gl.ARRAY_BUFFER), buffer(occl, gl.ARRAY_BUFFER)],
       elements: buffer(idx, gl.ELEMENT_ARRAY_BUFFER), count: idx.length, rig: 6, zone: 1, color, metal: 0, skin: white, lids: white, textured: 0};
   }
+  // Standing hind legs, folded away (scaled to nothing) while Momo sits.
+  const furColor = parts.find(p => p.rig === 0 && !p.textured)?.color || [.25, .18, .17];
+  function tube(keys, rad, x0, rig, zone) {
+    const NV = 40, NU = 18;
+    const cr = (a, i, t) => { const p0 = a[Math.max(i - 1, 0)], p1 = a[i], p2 = a[Math.min(i + 1, a.length - 1)], p3 = a[Math.min(i + 2, a.length - 1)];
+      return p1.map((_, j) => .5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t * t * t)); };
+    const at = v => { const s = v * (keys.length - 1), i = Math.min(Math.floor(s), keys.length - 2), t = s - i; return [...cr(keys, i, t), rad[i] + (rad[i + 1] - rad[i]) * t]; };
+    const pos = [], nor = [], uvs = [], occ = [], idx = [];
+    for (let j = 0; j <= NV; j++) {
+      const v = j / NV, [y, z, r0] = at(v), [y2, z2] = at(Math.min(1, v + .01)), [y1, z1] = at(Math.max(0, v - .01));
+      let ty = y2 - y1, tz = z2 - z1; const tl = Math.hypot(ty, tz) || 1; ty /= tl; tz /= tl;
+      const r = r0 * Math.sqrt(Math.min(1, Math.min(v, 1 - v) * 9)) + .001;
+      for (let i = 0; i <= NU; i++) {
+        const a = i / NU * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), nx = s, ny = c * -tz, nz = c * ty;
+        pos.push(x0 + r * nx * 1.05, y + r * ny, z + r * nz); nor.push(nx, ny, nz); uvs.push(i / NU, v);
+        const shade = .8 + .2 * Math.min(1, v * 1.6); occ.push(shade, shade, shade);
+      }
+    }
+    for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, b = a + NU + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    return {attributes: [new Float32Array(pos), new Float32Array(nor), new Float32Array(uvs), new Float32Array(occ)].map(d => buffer(d, gl.ARRAY_BUFFER)),
+      elements: buffer(new Uint16Array(idx), gl.ELEMENT_ARRAY_BUFFER), count: idx.length, rig, zone, color: furColor, metal: 0, skin: white, lids: white, textured: 0};
+  }
+  const LEG = [[[1.95, -.3], [1.2, -.26], [.5, -.18], [.17, -.08], [.12, .2], [.16, .34]], [.4, .36, .28, .25, .25, .2]];
+  const legs = [tube(...LEG, -.55, 10, 4), tube(...LEG, .55, 11, 4),
+    tube([[0, 0], [.4, -.5], [1.1, -.78], [1.75, -.55], [1.95, -.12], [1.8, .1]], [.24, .22, .2, .18, .15, .1], 0, 13, 5)];
   const mouth = fan([.32, .06, .09]), tongue = fan([.80, .42, .47]);
   const MOUTH_TOP = 3.53;
   function shapeFan(f, cx, cy, rx, ry, lift) {
@@ -184,7 +242,7 @@ function createMomo(canvas, bytes) {
   function setUniforms(s, L) {
     gl.uniform2f(uni.scale, L.sx, L.sy); gl.uniform2f(uni.offset, L.ox, L.oy);
     gl.uniform3f(uni.head, s.headYaw || 0, s.headPitch || 0, s.headRoll || 0);
-    for (const k of ['yaw','paw','wave','breathe','squash','lift','lean','earL','earR','tailSway','tailLift']) gl.uniform1f(uni[k], s[k] || 0);
+    for (const k of ['yaw','paw','wave','breathe','squash','lift','lean','earL','earR','tailSway','tailLift','stand','posX','gait','stride']) gl.uniform1f(uni[k], s[k] || 0);
     gl.uniform1f(uni.expression, Math.max(0, Math.min(1, s.eyes || 0)));
     const t = s.tint || [1, 1, 1]; gl.uniform3f(uni.tint, t[0], t[1], t[2]);
   }
@@ -203,7 +261,7 @@ function createMomo(canvas, bytes) {
     gl.drawElements(gl.TRIANGLES, part.count, gl.UNSIGNED_SHORT, 0);
   }
   function scene(s, picking) {
-    const list = parts.slice(), open = Math.max(0, Math.min(1, s.mouth || 0));
+    const list = (s.stand || 0) > .02 ? parts.concat(legs) : parts.slice(), open = Math.max(0, Math.min(1, s.mouth || 0));
     if (open > .03) {
       const rx = .085 + .06 * open, ry = .02 + .15 * open, cy = MOUTH_TOP - .055 - ry;
       shapeFan(mouth, 0, cy, rx, ry, .022);
@@ -247,15 +305,17 @@ function createMomo(canvas, bytes) {
     return ['none', 'head', 'ear', 'belly', 'paw', 'tail'][id] || 'none';
   }
   // Model point -> CSS pixels (applies head pose when head=true).
-  function project(x, y, z, withHead = false) {
+  function project(x, y, z, withHead = false, onFloor = false) {
     const s = last || {}, L = layout(s), rot = (a, b, t) => [Math.cos(t) * a - Math.sin(t) * b, Math.sin(t) * a + Math.cos(t) * b];
+    const st = s.stand || 0, torso = (y, z) => { let [a, b] = rot(y - 1, z + .4, st * 1.15); return [a + 1 + st * .95, b - .4]; };
     if (withHead) {
       let px = x, py = y - 2.95, pz = z;
       [px, py] = rot(px, py, s.headRoll || 0); [py, pz] = rot(py, pz, s.headPitch || 0); [px, pz] = rot(px, pz, s.headYaw || 0);
-      x = px; y = py + 2.95; z = pz;
-    }
-    y *= 1 - (s.squash || 0); [x, y] = rot(x, y, s.lean || 0); y += s.lift || 0;
-    [x, z] = rot(x, z, -(s.yaw || 0)); [y, z] = rot(y, z, -.038);
+      const [ny, nz] = torso(2.95, 0);
+      x = px; y = py + ny + st * .55; z = pz + nz + st * .15;
+    } else if (!onFloor) [y, z] = torso(y, z);
+    if (!onFloor) { y *= 1 - (s.squash || 0); [x, y] = rot(x, y, s.lean || 0); y += s.lift || 0; }
+    [x, z] = rot(x, z, -(s.yaw || 0)); x += s.posX || 0; [y, z] = rot(y, z, -.038);
     const nx = x * L.sx + L.ox, ny = y * L.sy + L.oy;
     return {x: (nx + 1) / 2 * canvas.clientWidth, y: (1 - ny) / 2 * canvas.clientHeight, unit: L.fit / L.d};
   }

@@ -78,7 +78,8 @@
     clip: null, asleep: false, nap: false, stroking: false, strokeDir: 0, strokeTick: 0, lastStroke: -1e9,
     lastInteract: T0, nextIdle: T0 + 9000, blinkAt: T0 + 2000, blinkEnd: 0, twitch: {L: -1e9, R: -1e9}, nextTwitch: T0 + 3000,
     hearing: false, playback: null, ttsUntil: 0, pokes: [], down: null,
-    play: {on: false, score: 0, lastToss: 0, ball: null}, size: .5, feetY: .86, started: false
+    play: {on: false, score: 0, lastToss: 0, ball: null}, size: .5, feetY: .86, started: false,
+    walk: {mode: 'sit', stand: 0, x: 0, face: 0, gait: 0, amt: 0, plan: [], lastStroll: T0}
   };
   if (care.lightsOff) { S.asleep = true; app.classList.add('lightsoff'); }
   tickCare(); renderNeeds();
@@ -118,6 +119,7 @@
     happyHop: {dur: 1.3, fn: k => ({lift: .38 * Math.abs(Math.sin(Math.PI * k * 2)), eyes: 1, mouth: .35 * bump(k), tailLift: .8, earL: -.12, earR: -.12, squash: .05 * bump(k, .45, .55)})},
     wakeGrumpy: {dur: 1.8, fn: (k, s) => ({eyes: k < .12 || k > .8 ? 1 : 0, headPitch: .12, earL: .75, earR: .75, mouth: k > .25 && k < .62 ? .22 + .14 * Math.sin(s * 10) : 0, headRoll: .05})},
     complain: {dur: 2.0, fn: k => ({earL: .75, earR: .75, headPitch: .22 * bump(k), headRoll: -.08 * bump(k), mouth: bump(k, .15, .6) * .55, tailLift: 0, eyes: k > .62 ? 1 : 0})},
+    pounce: {dur: .7, fn: k => ({lift: .35 * bump(k, .1, .7), squash: .12 * bump(k, 0, .15), headPitch: .15 * bump(k), earL: -.2, earR: -.2, eyes: 0, mouth: bump(k, .2, .6) * .4, tailLift: .6})},
     annoyed: {dur: 1.6, fn: (k, s) => ({earL: .7, earR: .7, headYaw: .35 * Math.sin(s * 7) * bump(k), squash: .04, tailSway: 1.0 * Math.sin(s * 18), tailLift: .9, mouth: bump(k, .1, .5) * .8, eyes: 0})}
   };
   function playClip(name, onEnd) {
@@ -167,7 +169,7 @@
   // ---------- sleep ----------
   let zTimer = 0;
   function setAsleep(on, nap = false) {
-    S.asleep = on; S.nap = on && nap; audio.snore(on);
+    S.asleep = on; S.nap = on && nap; audio.snore(on); if (on) stopWalk();
     clearInterval(zTimer);
     if (on) zTimer = setInterval(() => { const h = headTop(); particle('z', h.x + 40, h.y + 30); }, 1700);
   }
@@ -275,7 +277,7 @@
     }
     try {
       await audio.listen({
-        onStart: () => { S.hearing = true; chip.classList.add('hot'); listenText.textContent = 'Momo is listening…'; if (S.asleep && !care.lightsOff) wake(); touch(); },
+        onStart: () => { S.hearing = true; S.walk.plan = S.walk.plan.filter(s => s.type !== 'walk' || !s.run); chip.classList.add('hot'); listenText.textContent = 'Momo is listening…'; if (S.asleep && !care.lightsOff) wake(); touch(); },
         onEnd: buf => {
           S.hearing = false; chip.classList.remove('hot'); listenText.textContent = 'Listening… say something!';
           if (!buf) return;
@@ -343,6 +345,7 @@
     if (S.asleep && care.lightsOff) { say('Zzz… breakfast in the morning…'); return; }
     if (S.asleep) wake();
     if (care.fullness > 94 && kind !== 'chili') { playClip('refuse'); audio.meow('grumpy', 1.1); say(pick(['I’m stuffed. Maybe later?', 'Not another bite. Okay, maybe one. Later.'])); return; }
+    stopWalk();
     const f = FOOD[kind], r = fromEl.getBoundingClientRect(), a = app.getBoundingClientRect(), m = mouthAt();
     const el = document.createElement('span'); el.className = 'p food'; el.innerHTML = fromEl.querySelector('svg').outerHTML; fx.append(el);
     const x0 = r.left - a.left + r.width / 2 - 30, y0 = r.top - a.top, x1 = m.x - 30, y1 = m.y - 30;
@@ -378,12 +381,13 @@
     say('Toss me the yarn! Tap anywhere in the room.', 3000);
   }
   function stopPlay() {
-    if (!S.play.on) return; S.play.on = false; yarnEl.hidden = true; playBtn.setAttribute('aria-pressed', false);
+    if (!S.play.on) return; S.play.on = false; if (S.walk.mode === 'up') goHome(); yarnEl.hidden = true; playBtn.setAttribute('aria-pressed', false);
     if (S.play.score) say(`${S.play.score} catch${S.play.score>1?'es':''}! That was fun.`);
   }
   function toss(x, y) {
     const b = S.play.ball; if (!b || b.flying) return; touch(); S.play.lastToss = performance.now();
     const target = momo.project(.5, 2.4, 1.6), willCatch = Math.random() < .72 + care.energy / 500;
+    b.restAt = 0; b.chased = false; if (S.walk.mode === 'up' && !S.walk.plan.length) stopWalk();
     b.flying = {x0: x, y0: y, x1: target.x, y1: target.y, t0: performance.now(), dur: 750, h: 130, catch: willCatch};
     b.x = x; b.y = y; audio.blip(300, 600, .1, .12);
   }
@@ -394,7 +398,7 @@
       b.x = lerp(f.x0, f.x1, k); b.y = lerp(f.y0, f.y1, k) - f.h * Math.sin(Math.PI * k);
       if (f.phase !== 'away' && k > .55 && !f.reacted) { f.reacted = true; playClip(f.catch ? 'catch' : 'miss'); }
       if (k >= 1) {
-        if (f.phase === 'away') { b.flying = null; }
+        if (f.phase === 'away') { b.flying = null; b.restAt = f.back ? 0 : now; }
         else {
           const side = Math.random() < .5 ? -1 : 1, spot = floorSpot(side);
           if (f.catch) {
@@ -408,6 +412,7 @@
         }
       }
     }
+    if (b.restAt && !b.flying && !b.chased && now - b.restAt > 1800 && S.walk.mode === 'sit' && !S.clip && !S.asleep && care.energy > 15) { b.restAt = 0; chaseBall(); }
     yarnEl.style.transform = `translate(${b.x}px,${b.y}px) rotate(${(b.x * 3) % 360}deg)`;
     if (now - S.play.lastToss > 45000) stopPlay();
   }
@@ -439,19 +444,84 @@
   setInterval(() => tickCare(), 20000);
   addEventListener('pagehide', () => { tickCare(); audio.stopListening(); });
 
+  // ---------- walking on four paws ----------
+  const approach = (v, t, d) => v + clamp(t - v, -d, d);
+  function unitPx() { return momo.project(0, 0, 0, false, true).unit || 60; }
+  function maxX() { return clamp(W / 2 / unitPx() - 2.3, 1.2, 7); }
+  function homeX0() { return momo.project(0, 0, 0, false, true).x - S.walk.x * unitPx(); }
+  function stopWalk(sit = true) { const w = S.walk; w.plan = []; if (sit) w.mode = 'sit'; }
+  function walkPlan(steps) { const w = S.walk; w.mode = 'up'; w.plan = [{type: 'pause', ms: 250}, ...steps]; w.lastStroll = performance.now(); }
+  function stroll(zoomies = false) {
+    const max = maxX(), w = S.walk; let at = w.x; const steps = [];
+    const n = zoomies ? 4 : 1 + (Math.random() < .55) + (care.joy > 70 && Math.random() < .5);
+    for (let i = 0; i < n; i++) {
+      let t; let tries = 0; do { t = zoomies ? (i % 2 ? 1 : -1) * max * rand(.7, 1) : rand(-max, max); } while (Math.abs(t - at) < 1.6 && ++tries < 12);
+      steps.push({type: 'walk', x: t, run: zoomies});
+      if (!zoomies) { steps.push({type: 'pause', ms: rand(500, 1400)}); if (Math.random() < .5) steps.push({type: 'do', fn: () => playClip(pick(['lookAround', 'tailTap']))}, {type: 'pause', ms: 1500, face: 0}); }
+      at = t;
+    }
+    steps.push({type: 'walk', x: 0, run: zoomies}, {type: 'pause', ms: 350});
+    walkPlan(steps);
+    if (zoomies) { audio.meow('happy', 1.2); say(pick(['ZOOMIES!', 'Can’t stop, won’t stop!']), 1800); }
+    else if (Math.random() < .5) say(pick(['Stretch break.', 'Patrol time.', 'Just checking the room.', 'Where did I leave my yarn…']), 1800);
+  }
+  function goHome() { walkPlan([{type: 'walk', x: 0}, {type: 'pause', ms: 300}]); }
+  function chaseBall() {
+    const b = S.play.ball, u = unitPx(), bx = (b.x - homeX0()) / u, w = S.walk;
+    const side = bx >= w.x ? 1 : -1, stopAt = clamp(bx - side * 1.7, -maxX() - 1, maxX() + 1);
+    b.chased = true;
+    walkPlan([{type: 'walk', x: stopAt, run: Math.abs(stopAt - w.x) > 3},
+      {type: 'do', fn: () => {
+        playClip('pounce'); audio.blip(400, 900, .08, .15);
+        setTimeout(() => { const home = homeX0(), y = momo.project(0, 0, 0, false, true).y; b.flying = {x0: b.x, y0: b.y, x1: home + rand(-80, 80), y1: y + rand(10, 30), t0: performance.now(), dur: 700, h: 110, phase: 'away', back: true}; b.chased = false; b.restAt = 0; }, 260);
+      }},
+      {type: 'pause', ms: 900}, {type: 'walk', x: 0}, {type: 'pause', ms: 300}]);
+  }
+  function walkUpdate(now, dt) {
+    const w = S.walk;
+    const busy = (S.clip && !['tailTap', 'lookAround', 'pounce'].includes(S.clip.name)) || S.down || S.stroking || S.hearing || S.playback;
+    w.stand = approach(w.stand, w.mode === 'up' ? 1 : 0, dt / .5);
+    let moving = false, run = false;
+    if (w.mode === 'up' && w.stand > .97 && !busy) {
+      const step = w.plan[0];
+      if (!step) w.mode = 'sit';
+      else if (step.type === 'walk') {
+        const dx = step.x - w.x, dir = Math.sign(dx) || 1, faceT = dir * Math.PI / 2;
+        w.face = approach(w.face, faceT, dt * 5);
+        if (Math.abs(w.face - faceT) < .12) {
+          run = !!step.run; moving = true;
+          const sp = (run ? 3.6 : 1.6) * clamp(.5 + care.energy / 100, .6, 1.2);
+          w.x += dir * Math.min(Math.abs(dx), sp * dt); w.gait += dt * (run ? 15 : 8.5);
+          if (Math.abs(step.x - w.x) < .01) w.plan.shift();
+        }
+      } else if (step.type === 'pause') {
+        w.face = approach(w.face, step.face ?? (w.plan.length === 1 ? 0 : w.face), dt * 4);
+        step.until ??= now + step.ms; if (now > step.until) w.plan.shift();
+      } else if (step.type === 'do') { w.plan.shift(); step.fn(); }
+      if (moving) touchQuiet();
+    }
+    if (w.mode === 'sit') w.face = approach(w.face, 0, dt * 4);
+    w.amt = approach(w.amt, moving ? 1 : 0, dt * 6); w.run = run;
+    w.x = clamp(w.x, -maxX() - 1.5, maxX() + 1.5);
+  }
+  function touchQuiet() { S.nextIdle = Math.max(S.nextIdle, performance.now() + 3000); }
+
   // ---------- idle life ----------
   function idle(now) {
-    if (S.clip || S.asleep || S.stroking || S.hearing || S.playback || S.down || now < S.nextIdle) return;
+    if (S.clip || S.asleep || S.stroking || S.hearing || S.playback || S.down || S.walk.mode === 'up' || now < S.nextIdle) return;
     S.nextIdle = now + rand(6500, 12500);
     if (S.play.on) { if (Math.random() < .5) playClip('tailTap'); return; }
+    if (Math.abs(S.walk.x) > .5 && Math.random() < .6) { goHome(); return; }
     const quiet = now - S.lastInteract;
     if (quiet > 150000 && !audio.listening) { setAsleep(true, true); say('Just resting my eyes…', 2000); return; }
     if (care.fullness < 25 && Math.random() < .6) { playClip('complain'); audio.meow('hungry'); say(pick(['My tummy is rumbling…', 'Is it dinner time? It feels like dinner time.']), 2600); return; }
     if (care.joy < 25 && Math.random() < .5) { playClip('complain'); audio.meow('sad'); say(pick(['Pet me? Just a little?', 'I missed you.']), 2400); return; }
     if (care.energy < 20 && Math.random() < .5) { playClip('yawn'); audio.meow('yawn'); return; }
-    const options = [['lookAround', 3], ['tailTap', 2], ['groom', 2], ['yawn', care.energy < 45 ? 3 : .8], ['earL', 1], ['earR', 1], ['attention', quiet > 35000 ? 1.6 : 0]];
+    const options = [['lookAround', 3], ['tailTap', 2], ['groom', 2], ['yawn', care.energy < 45 ? 3 : .8], ['earL', 1], ['earR', 1], ['attention', quiet > 35000 ? 1.6 : 0],
+      ['stroll', care.joy > 45 && care.energy > 35 ? 3.5 : care.energy > 20 ? .7 : 0], ['zoomies', care.joy > 80 && care.energy > 60 ? .8 : 0]];
     let r = Math.random() * options.reduce((n, o) => n + o[1], 0), choice = options[0][0];
     for (const [n, w] of options) { if ((r -= w) <= 0) { choice = n; break; } }
+    if (choice === 'stroll' || choice === 'zoomies') { stroll(choice === 'zoomies'); return; }
     if (choice === 'attention') { playClip('hello'); audio.meow('hello'); say(pick(['Psst. Still there?', 'Hello? I’m right here, being cute.', 'Talk to me! I’m a great listener.']), 2600); return; }
     playClip(choice);
     if (choice === 'yawn') audio.meow('yawn');
@@ -496,12 +566,22 @@
         for (const key in part) p[key] = lerp(p[key] ?? 0, part[key], w);
       }
     }
+    const w = S.walk, st = ease(w.stand);
+    p.stand = st; p.posX = w.x; p.gait = w.gait; p.stride = w.amt * (w.run ? 1.25 : 1);
+    if (st > .01) {
+      p.lift += Math.abs(Math.sin(w.gait)) * .07 * w.amt; p.lean += Math.sin(w.gait) * .025 * w.amt;
+      p.headYaw = lerp(p.headYaw, 0, w.amt); p.headPitch = lerp(p.headPitch, -.05 + .03 * Math.sin(w.gait * 2), w.amt);
+      if (!S.clip) { p.tailLift = .2 + .15 * Math.sin(t * 1.3); p.tailSway = .35 * Math.sin(t * (w.amt ? 3 : 1.4)); }
+    }
     if (reduce) { p.breathe *= .3; p.lift *= .3; }
-    p.yaw = S.yaw; p.size = S.size; p.feetY = S.feetY; p.asleep = S.asleep;
+    p.yaw = S.yaw + S.walk.face; p.size = S.size; p.feetY = S.feetY; p.asleep = S.asleep;
     p.tint = care.lightsOff ? [.45, .5, .78] : app.classList.contains('night') ? [.88, .87, .96] : app.classList.contains('dusk') ? [1, .96, .9] : [1, 1, 1];
     return p;
   }
+  let lastFrame = performance.now();
   function frame(now) {
+    const dt = Math.min(.05, (now - lastFrame) / 1000); lastFrame = now;
+    walkUpdate(now, dt);
     if (!S.down && now - S.lastDrag > 3500) { const front = Math.round(S.yaw / (Math.PI * 2)) * Math.PI * 2; S.targetYaw = lerp(S.targetYaw, front, .04); }
     S.yaw = lerp(S.yaw, S.targetYaw, .14);
     if (S.started) idle(now);
@@ -509,8 +589,8 @@
     const p = pose(now);
     momo.draw(p);
     // Shadow and bubble follow Momo.
-    const f = momo.project(.1, .2, 0), sc = 1 - clamp(p.lift * .25, 0, .5);
-    shadowEl.style.cssText = `left:${f.x}px;top:${f.y}px;width:${f.unit * 3.3 * sc}px;height:${f.unit * .55 * sc}px;opacity:${.38 * sc}`;
+    const f = momo.project(0, 0, 0, false, true), sc = 1 - clamp(p.lift * .25, 0, .5);
+    shadowEl.style.cssText = `left:${f.x}px;top:${f.y}px;width:${f.unit * (3.3 + S.walk.stand * Math.abs(Math.sin(S.walk.face)) * 1.2) * sc}px;height:${f.unit * .55 * sc}px;opacity:${.38 * sc}`;
     if (bubble.classList.contains('on')) {
       const h = headTop(), bw = bubble.offsetWidth, bh = bubble.offsetHeight;
       const x = clamp(h.x, bw / 2 + 10, W - bw / 2 - 10), y = Math.max(hudBottom + bh + (chip.hidden ? 16 : 56), h.y - 4);
@@ -532,5 +612,5 @@
     playClip('hello'); setTimeout(() => audio.meow('hello'), 200);
     say(h < 12 ? 'Good morning! Poke me, pet me, or talk to me.' : h < 18 ? 'Oh, hello! Poke me, pet me, or talk to me.' : 'Evening! Poke me, pet me, or talk to me.', 3800);
   });
-  window.__momo = {S, care, playClip, poke, feed, startPlay, toss, setLights, say, speak, reply};
+  window.__momo = {stroll, chaseBall, S, care, playClip, poke, feed, startPlay, toss, setLights, say, speak, reply};
 })();
