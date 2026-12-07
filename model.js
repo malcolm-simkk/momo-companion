@@ -38,8 +38,8 @@ function createMomo(canvas, bytes) {
         p.x+=max(paw-.55,0.)*.55;vec2 sx=vec2(.45,2.5);p.xy=rot(wave*.35)*(p.xy-sx)+sx;n.xy=rot(wave*.35)*n.xy;
       }
       if(part==5.){float s=smoothstep(.42,1.,uv.y);s*=s;p.y+=tailLift*s*.95;p.x+=tailSway*s*.55;p.z+=tailLift*s*.25;}
-      if(walk>.5&&part==22.){vec3 c=vec3(0.,2.62,.06);p=(p-c)*vec3(.5,.62,.5);p.yz=rot(.72)*p.yz;n.yz=rot(.72)*n.yz;p+=vec3(0.,2.05,1.18);}
-      if(walk>.5&&part==23.){vec3 c=vec3(.6,2.2,.85);p=(p-c)*.62;p.yz=rot(-.35)*p.yz;n.yz=rot(-.35)*n.yz;p+=vec3(.2,1.62,1.66);}
+      if(walk>.5&&part==22.){vec3 c=vec3(0.,2.62,.06);p=(p-c)*vec3(.66,.7,.66);p.yz=rot(.72)*p.yz;n.yz=rot(.72)*n.yz;p+=vec3(0.,2.15,1.2);}
+      if(walk>.5&&part==23.){vec3 c=vec3(.6,2.2,.85);p=(p-c)*.62;p.yz=rot(-.35)*p.yz;n.yz=rot(-.35)*n.yz;p+=vec3(.25,1.7,1.95);}
       if(part==1.||part==3.||part==4.||part==6.){
         vec3 c=vec3(0.,2.95,0.);p-=c;
         p.xy=rot(head.z)*p.xy;n.xy=rot(head.z)*n.xy;
@@ -210,8 +210,8 @@ function createMomo(canvas, bytes) {
     gl.bindBuffer(gl.ARRAY_BUFFER, M.attributes[3]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, occ);
   }
   // Torso: [z, centre y, half width, top, bottom].
-  const TORSO = [[-1.8, 1.62, .03, .03, .03], [-1.64, 1.64, .5, .46, .44], [-1.3, 1.68, .74, .64, .66], [-.8, 1.7, .76, .6, .66], [-.2, 1.68, .7, .58, .62],
-    [.4, 1.76, .72, .62, .68], [.9, 1.95, .64, .6, .64], [1.22, 2.22, .48, .48, .45], [1.42, 2.5, .35, .35, .32], [1.5, 2.64, .05, .05, .05]];
+  const TORSO = [[-1.86, 1.72, .03, .03, .03], [-1.68, 1.74, .64, .58, .54], [-1.3, 1.78, .96, .82, .84], [-.8, 1.8, 1.02, .82, .9], [-.2, 1.78, 1.0, .8, .9],
+    [.4, 1.84, .98, .82, .9], [.9, 2.02, .86, .78, .82], [1.22, 2.28, .64, .62, .58], [1.42, 2.52, .46, .45, .42], [1.54, 2.68, .05, .05, .05]];
   const torsoMesh = gridMesh(40, 48, 20, 3, false);
   fillMesh(torsoMesh, (u, v) => {
     const [z, yc, rx, rt, rb] = catmull(TORSO, v), a = u * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
@@ -246,18 +246,18 @@ function createMomo(canvas, bytes) {
       else { const k = (u - duty) / (1 - duty), e = k * k * (3 - 2 * k); fz = -SL / 2 + SL * e; fy = Math.sin(Math.PI * k) * (.17 + .1 * run); }
       const sx = l.side;
       if (l.front) {
-        const R = [sx * .34, 1.42, .84], foot = [sx * .33, fy * amt, .98 + fz * amt], W = v3.add(foot, [0, .17, -.04]);
+        const R = [sx * .48, 1.45, .84], foot = [sx * .46, fy * amt, .98 + fz * amt], W = v3.add(foot, [0, .17, -.04]);
         const E = ik(R, W, .66, .66, -1);
-        fillMesh(l.mesh, tubeFn([v3.add(R, [0, .3, -.06]), R, E, W, v3.add(foot, [0, .08, .07]), v3.add(foot, [0, .07, .22])], [.36, .33, .25, .19, .2, .17]));
+        fillMesh(l.mesh, tubeFn([v3.add(R, [0, .3, -.06]), R, E, W, v3.add(foot, [0, .08, .07]), v3.add(foot, [0, .07, .22])], [.46, .42, .32, .25, .26, .22]));
       } else {
-        const R = [sx * .4, 1.5, -1.02], foot = [sx * .4, fy * amt, -1.1 + fz * amt], H = v3.add(foot, [0, .45, -.18]);
+        const R = [sx * .55, 1.55, -1.05], foot = [sx * .52, fy * amt, -1.1 + fz * amt], H = v3.add(foot, [0, .45, -.18]);
         const K = ik(R, H, .62, .6, 1);
-        fillMesh(l.mesh, tubeFn([v3.add(R, [0, .32, .06]), R, K, H, v3.add(foot, [0, .08, -.02]), v3.add(foot, [0, .07, .18])], [.44, .42, .3, .19, .19, .16]));
+        fillMesh(l.mesh, tubeFn([v3.add(R, [0, .32, .06]), R, K, H, v3.add(foot, [0, .08, -.02]), v3.add(foot, [0, .07, .18])], [.6, .54, .38, .25, .25, .21]));
       }
     }
     const t = (s.time || 0), sw = s.tailSway || 0, lf = s.tailLift || 0, wv = k => Math.sin(t * 2.2 - k * 2.4) * .18 * k;
-    const keys = [[0, 2.05, -1.45], [sw * .2 + wv(.2), 2.2, -1.78], [sw * .45 + wv(.45), 2.7 + lf * .2, -2.0], [sw * .7 + wv(.7), 3.25 + lf * .3, -1.95], [sw * .85 + wv(.85), 3.58 + lf * .3, -1.7], [sw + wv(1), 3.6 + lf * .3, -1.45]];
-    fillMesh(tailMesh, tubeFn(keys, [.24, .21, .19, .17, .14, .1]));
+    const keys = [[0, 2.3, -1.5], [sw * .2 + wv(.2), 2.45, -1.85], [sw * .45 + wv(.45), 2.7 + lf * .2, -2.0], [sw * .7 + wv(.7), 3.25 + lf * .3, -1.95], [sw * .85 + wv(.85), 3.58 + lf * .3, -1.7], [sw + wv(1), 3.6 + lf * .3, -1.45]];
+    fillMesh(tailMesh, tubeFn(keys, [.3, .27, .24, .21, .17, .12]));
   }
   const walker = [torsoMesh, ...LEGS.map(l => l.mesh), tailMesh];
   const mouth = fan([.32, .06, .09]), tongue = fan([.80, .42, .47]);
