@@ -209,8 +209,8 @@ function createMomo(canvas, bytes) {
     gl.bindBuffer(gl.ARRAY_BUFFER, M.attributes[3]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, occ);
   }
   // Torso: [z, centre y, half width, top, bottom].
-  const TORSO = [[-1.86, 1.72, .03, .03, .03], [-1.68, 1.74, .64, .58, .54], [-1.3, 1.78, .96, .82, .84], [-.8, 1.8, 1.02, .82, .9], [-.2, 1.78, 1.0, .8, .9],
-    [.4, 1.84, .98, .82, .9], [.9, 2.02, .86, .78, .82], [1.22, 2.28, .64, .62, .58], [1.42, 2.52, .46, .45, .42], [1.54, 2.68, .05, .05, .05]];
+  const TORSO = [[-1.88, 1.72, .03, .03, .03], [-1.7, 1.74, .66, .6, .58], [-1.3, 1.76, 1.02, .84, .92], [-.85, 1.78, 1.04, .82, .94], [-.25, 1.78, .96, .8, .9],
+    [.35, 1.84, .98, .82, .94], [.85, 2.0, .9, .78, .88], [1.2, 2.28, .66, .62, .6], [1.42, 2.52, .46, .45, .42], [1.54, 2.68, .05, .05, .05]];
   const torsoMesh = gridMesh(56, 64, 20, 3, false);
   fillMesh(torsoMesh, (u, v) => {
     const [z, yc, rx, rt, rb] = catmull(TORSO, v), a = u * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
@@ -253,14 +253,14 @@ function createMomo(canvas, bytes) {
       else { const k = (u - duty) / (1 - duty), e = k * k * (3 - 2 * k); fz = -SL / 2 + SL * e; fy = Math.sin(Math.PI * k) * (.17 + .1 * run); }
       const sx = l.side;
       if (l.front) {
-        const R = [sx * .48, 1.45, .84], foot = [sx * .46, fy * amt, .98 + fz * amt], W = v3.add(foot, [0, .17, -.04]);
-        const E = ik(R, W, .66, .66, -1);
-        fillMesh(l.mesh, tubeFn([v3.add(R, [0, .55, -.08]), v3.add(R, [0, .25, -.03]), R, E, W, v3.add(foot, [0, .13, .06])], [.26, .4, .42, .31, .24, .22]), null, legShade);
+        const R = [sx * .32, 1.38, .86], foot = [sx * .36, fy * amt, .98 + fz * amt], W = v3.add(foot, [0, .17, -.04]);
+        const E = ik(R, W, .62, .64, -1);
+        fillMesh(l.mesh, tubeFn([v3.add(R, [0, .6, -.06]), v3.add(R, [0, .3, -.03]), R, E, W, v3.add(foot, [0, .13, .06])], [.2, .3, .33, .29, .24, .22]), null, legShade);
         bean(l.paw, v3.add(foot, [0, .13, .12]), [.27, .14, .32]);
       } else {
-        const R = [sx * .55, 1.55, -1.05], foot = [sx * .52, fy * amt, -1.1 + fz * amt], H = v3.add(foot, [0, .45, -.18]);
-        const K = ik(R, H, .62, .6, 1);
-        fillMesh(l.mesh, tubeFn([v3.add(R, [0, .55, .08]), v3.add(R, [0, .25, .04]), R, K, H, v3.add(foot, [0, .13, .02])], [.3, .52, .55, .37, .24, .21]), null, legShade);
+        const R = [sx * .4, 1.36, -1.05], foot = [sx * .42, fy * amt, -1.1 + fz * amt], H = v3.add(foot, [0, .45, -.18]);
+        const K = ik(R, H, .52, .52, 1);
+        fillMesh(l.mesh, tubeFn([v3.add(R, [0, .6, .06]), v3.add(R, [0, .3, .03]), R, K, H, v3.add(foot, [0, .13, .02])], [.24, .36, .4, .33, .24, .21]), null, legShade);
         bean(l.paw, v3.add(foot, [0, .13, .1]), [.26, .14, .31]);
       }
     }

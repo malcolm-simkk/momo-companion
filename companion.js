@@ -447,7 +447,7 @@
   // ---------- walking on four paws ----------
   const approach = (v, t, d) => v + clamp(t - v, -d, d);
   function unitPx() { return momo.project(0, 0, 0, false, true).unit || 60; }
-  function maxX() { return clamp(W / 2 / unitPx() - 2.3, 1.2, 7); }
+  function maxX() { return clamp(W / 2 / unitPx() - 3.1, .6, 7); }
   function homeX0() { return momo.project(0, 0, 0, false, true).x - S.walk.x * unitPx(); }
   function stopWalk(sit = true) { const w = S.walk; w.plan = []; if (sit) w.mode = 'sit'; }
   function walkPlan(steps) { const w = S.walk; w.mode = 'up'; w.plan = [{type: 'pause', ms: 250}, ...steps]; w.lastStroll = performance.now(); }
@@ -468,7 +468,7 @@
   function goHome() { walkPlan([{type: 'walk', x: 0}, {type: 'pause', ms: 300}]); }
   function chaseBall() {
     const b = S.play.ball, u = unitPx(), bx = (b.x - homeX0()) / u, w = S.walk;
-    const side = bx >= w.x ? 1 : -1, stopAt = clamp(bx - side * 1.7, -maxX() - 1, maxX() + 1);
+    const side = bx >= w.x ? 1 : -1, stopAt = clamp(bx - side * 1.7, -maxX(), maxX());
     b.chased = true;
     walkPlan([{type: 'walk', x: stopAt, run: Math.abs(stopAt - w.x) > 3},
       {type: 'do', fn: () => {
@@ -502,7 +502,7 @@
     }
     if (w.mode === 'sit') w.face = approach(w.face, 0, dt * 4);
     w.amt = approach(w.amt, moving ? 1 : 0, dt * 6); w.run = run;
-    w.x = clamp(w.x, -maxX() - 1.5, maxX() + 1.5);
+    w.x = clamp(w.x, -maxX() - .5, maxX() + .5);
   }
   function touchQuiet() { S.nextIdle = Math.max(S.nextIdle, performance.now() + 3000); }
 
