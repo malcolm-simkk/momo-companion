@@ -1,5 +1,7 @@
 # Momo’s Nook
 
+**▶ [Live demo: play with Momo](https://malcolm-simkk.github.io/momo-companion/)**
+
 Momo is a little 3D cat with round glasses and a plum scarf. He lives in a cozy room and you can play with him like a Talking Tom-style pet:
 
 - **Talk**: turn on the mic and speak. Momo listens, then repeats you back in a squeaky voice while his mouth moves.
