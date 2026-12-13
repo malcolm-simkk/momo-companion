@@ -207,7 +207,7 @@
   // ---------- sleep ----------
   let zTimer = 0;
   function setAsleep(on, nap = false) {
-    S.asleep = on; S.nap = on && nap; audio.snore(on); if (on) stopWalk();
+    S.asleep = on; S.nap = on && nap; audio.snore(on); if (on) { stopWalk(); S.clip = null; }
     clearInterval(zTimer);
     if (on) zTimer = setInterval(() => { const h = headTop(); particle('z', h.x + 40, h.y + 30); }, 1700);
   }
@@ -224,7 +224,12 @@
   }
   if (care.lightsOff) { setAsleep(true); $('[data-act=lights]').setAttribute('aria-pressed', true); $('#lightsLabel').textContent = 'Wake'; }
 
-  function touch() { S.lastInteract = performance.now(); S.nextIdle = S.lastInteract + rand(7000, 12000); }
+  function touch() {
+    if (S.walk.autonomous) stopWalk();
+    if (S.clip?.autonomous) S.clip = null;
+    S.lastInteract = performance.now();
+    S.nextIdle = S.lastInteract + rand(3200, 4800);
+  }
 
   // ---------- touch reactions ----------
   const LINES = {
@@ -272,6 +277,7 @@
   canvas.addEventListener('pointerdown', e => {
     if (!S.started) return;
     const p = local(e); const zone = momo.pick(p.x, p.y);
+    touch();
     S.down = {...p, sx: p.x, zone, id: e.pointerId, moved: false, startYaw: S.targetYaw, mode: null};
     canvas.setPointerCapture(e.pointerId);
   });
@@ -300,7 +306,7 @@
     const map = {h: 'head', b: 'belly', p: 'paw', t: 'tail', e: 'ear'};
     if (map[k]) { e.preventDefault(); poke(map[k], c.x, c.y - 120); }
     else if (k === 'enter' || k === ' ') { e.preventDefault(); strokeStart(); let n = 0; const iv = setInterval(() => { strokeMove(n % 2 ? 8 : -8); if (++n > 8) { clearInterval(iv); strokeEnd(); } }, 200); }
-    else if (k === 'arrowleft' || k === 'arrowright') { e.preventDefault(); S.targetYaw += (k === 'arrowleft' ? -1 : 1) * Math.PI / 6; S.lastDrag = performance.now(); }
+    else if (k === 'arrowleft' || k === 'arrowright') { e.preventDefault(); touch(); S.targetYaw += (k === 'arrowleft' ? -1 : 1) * Math.PI / 6; S.lastDrag = performance.now(); }
   });
 
   // ---------- talk: listen & repeat ----------
@@ -461,6 +467,7 @@
   // ---------- buttons ----------
   $$('.act').forEach(b => b.addEventListener('click', () => {
     audio.unlock(); audio.blip(560, 840, .06, .08);
+    touch();
     const a = b.dataset.act;
     if (a === 'feed') openTray(tray.hidden);
     if (a === 'play') startPlay();
@@ -488,10 +495,14 @@
   // ---------- walking on four paws ----------
   const approach = (v, t, d) => v + clamp(t - v, -d, d);
   function unitPx() { return momo.project(0, 0, 0, false, true).unit || 60; }
-  function maxX() { return clamp(W / 2 / unitPx() - 3.1, .6, 7); }
+  function walkingSize() {
+    // Leave space for the extended tail and a full stride on narrow screens.
+    return Math.min(S.size, W * .72 / H);
+  }
+  function maxX() { return clamp(W * 3 / (H * walkingSize()) - 3.1, .8, 7); }
   function homeX0() { return momo.project(0, 0, 0, false, true).x - S.walk.x * unitPx(); }
-  function stopWalk(sit = true) { const w = S.walk; w.plan = []; if (sit) w.mode = 'sit'; }
-  function walkPlan(steps) { const w = S.walk; w.mode = 'up'; w.plan = [{type: 'pause', ms: 250}, ...steps]; w.lastStroll = performance.now(); }
+  function stopWalk(sit = true) { const w = S.walk; w.plan = []; w.autonomous = false; if (sit) w.mode = 'sit'; }
+  function walkPlan(steps) { const w = S.walk; w.autonomous = false; w.mode = 'up'; w.plan = [{type: 'pause', ms: 250}, ...steps]; w.lastStroll = performance.now(); }
   function stroll(zoomies = false) {
     const max = maxX(), w = S.walk; let at = w.x; const steps = [];
     const n = zoomies ? 4 : 1 + (Math.random() < .55) + (care.joy > 70 && Math.random() < .5);
@@ -525,15 +536,18 @@
     let moving = false, run = false;
     if (w.mode === 'up' && w.stand > .97 && !busy) {
       const step = w.plan[0];
-      if (!step) w.mode = 'sit';
+      if (!step) {
+        stopWalk();
+        S.nextIdle = now + rand(1400, 2400);
+      }
       else if (step.type === 'walk') {
-        const dx = step.x - w.x, dir = Math.sign(dx) || 1, faceT = dir * Math.PI / 2;
+        const dx = clamp(step.x, -maxX(), maxX()) - w.x, dir = Math.sign(dx) || 1, faceT = dir * Math.PI / 2;
         w.face = approach(w.face, faceT, dt * 5);
         if (Math.abs(w.face - faceT) < .12) {
           run = !!step.run; moving = true;
           const sp = (run ? 3.6 : 1.6) * clamp(.5 + care.energy / 100, .6, 1.2);
           w.speed = sp; w.x += dir * Math.min(Math.abs(dx), sp * dt); w.gait += dt * stepRate(run);
-          if (Math.abs(step.x - w.x) < .01) w.plan.shift();
+          if (Math.abs(dx) <= sp * dt + .01) w.plan.shift();
         }
       } else if (step.type === 'pause') {
         w.face = approach(w.face, step.face ?? (w.plan.length === 1 ? 0 : w.face), dt * 4);
@@ -543,29 +557,70 @@
     }
     if (w.mode === 'sit') w.face = approach(w.face, 0, dt * 4);
     w.amt = approach(w.amt, moving ? 1 : 0, dt * 6); w.run = run;
-    w.x = clamp(w.x, -maxX() - .5, maxX() + .5);
+    const limit = lerp(Math.max(0, W / (2 * Math.min(H * S.size / 6, W * .82 / 3.6)) - 1.84), maxX(), ease(w.stand));
+    w.x = clamp(w.x, -limit, limit);
   }
   function touchQuiet() { S.nextIdle = Math.max(S.nextIdle, performance.now() + 3000); }
 
   // ---------- idle life ----------
+  // Every round includes the complete set of GIF gestures and two outings.
+  const routine = [];
+  function nextActivity() {
+    if (!routine.length) {
+      const gestures = ['hello', 'happyHop', 'bow', 'curiousTilt', 'pawTap', 'pawWash'];
+      for (let i = gestures.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [gestures[i], gestures[j]] = [gestures[j], gestures[i]];
+      }
+      routine.push('walk', ...gestures.slice(0, 3), 'run', ...gestures.slice(3), pick(['groom', 'tailTap', 'lookAround']));
+    }
+    return routine.shift();
+  }
+
+  function explore(run) {
+    const side = S.walk.x > .1 ? -1 : S.walk.x < -.1 ? 1 : pick([-1, 1]);
+    const edge = side * maxX() * rand(.74, .96);
+    const path = [{type: 'walk', x: edge, run}, {type: 'pause', ms: rand(450, 950), face: 0}];
+    if (run || maxX() < 3) path.push({type: 'walk', x: -edge, run}, {type: 'pause', ms: 350});
+    path.push({type: 'walk', x: 0, run}, {type: 'pause', ms: 450, face: 0});
+    walkPlan(path);
+    S.walk.autonomous = true;
+  }
+
+  let napUntil = 0, nextCareHint = T0 + 45000;
   function idle(now) {
-    if (S.clip || S.asleep || S.stroking || S.hearing || S.playback || S.down || S.walk.mode === 'up' || now < S.nextIdle) return;
-    S.nextIdle = now + rand(6500, 12500);
-    if (S.play.on) { if (Math.random() < .5) playClip('tailTap'); return; }
-    if (Math.abs(S.walk.x) > .5 && Math.random() < .6) { goHome(); return; }
-    const quiet = now - S.lastInteract;
-    if (quiet > 150000 && !audio.listening) { setAsleep(true, true); say('Just resting my eyes…', 2000); return; }
-    if (care.fullness < 25 && Math.random() < .6) { playClip('complain'); audio.meow('hungry'); say(pick(['My tummy is rumbling…', 'Is it dinner time? It feels like dinner time.']), 2600); return; }
-    if (care.joy < 25 && Math.random() < .5) { playClip('complain'); audio.meow('sad'); say(pick(['Pet me? Just a little?', 'I missed you.']), 2400); return; }
-    if (care.energy < 20 && Math.random() < .5) { playClip('yawn'); audio.meow('yawn'); return; }
-    const options = [['lookAround', 2], ['curiousTilt', 2], ['pawTap', 1], ['tailTap', 2], ['groom', 1], ['pawWash', 1], ['bow', 1], ['yawn', care.energy < 45 ? 3 : .8], ['earL', 1], ['earR', 1], ['attention', quiet > 35000 ? 1.6 : 0],
-      ['stroll', care.joy > 45 && care.energy > 35 ? 3.5 : care.energy > 20 ? .7 : 0], ['zoomies', care.joy > 80 && care.energy > 60 ? .8 : 0]];
-    let r = Math.random() * options.reduce((n, o) => n + o[1], 0), choice = options[0][0];
-    for (const [n, w] of options) { if ((r -= w) <= 0) { choice = n; break; } }
-    if (choice === 'stroll' || choice === 'zoomies') { stroll(choice === 'zoomies'); return; }
-    if (choice === 'attention') { playClip('hello'); audio.meow('hello'); say(pick(['Psst. Still there?', 'Hello? I’m right here, being cute.', 'Talk to me! I’m a great listener.']), 2600); return; }
-    playClip(choice);
-    if (choice === 'yawn') audio.meow('yawn');
+    if (document.hidden || S.play.on || S.down || S.stroking || S.hearing || S.playback ||
+        now < S.ttsUntil || !sheet.hidden || !tray.hidden || (document.activeElement === input && input.value.trim())) return;
+    if (S.asleep) {
+      if (S.nap && !care.lightsOff && now >= napUntil) {
+        setAsleep(false);
+        playClip('yawn');
+        touch();
+      }
+      return;
+    }
+    if (S.clip || S.walk.mode === 'up' || S.walk.stand > 0 || now < S.nextIdle) return;
+    if (now - S.lastInteract > 150000 && !audio.listening) {
+      napUntil = now + rand(16000, 24000);
+      setAsleep(true, true);
+      say('Just resting my eyes�', 2000);
+      return;
+    }
+    if (now >= nextCareHint) {
+      nextCareHint = now + 60000;
+      if (care.fullness < 25) say('Is it dinner time?', 2300);
+      else if (care.joy < 25) say('Come sit with me?', 2300);
+      else if (care.energy < 20) playClip('yawn');
+      if (S.clip) return;
+    }
+    const activity = nextActivity();
+    if (activity === 'walk' || activity === 'run') {
+      explore(activity === 'run' && !reduce);
+      return;
+    }
+    playClip(activity);
+    if (S.clip) S.clip.autonomous = true;
+    S.nextIdle = now + (S.clip?.dur || 0) + rand(1500, 3200);
   }
 
   // ---------- frame ----------
@@ -620,7 +675,7 @@
       if (!S.clip) { p.tailLift = .2 + .15 * Math.sin(t * 1.3); p.tailSway = .35 * Math.sin(t * (w.amt ? 3 : 1.4)); }
     }
     if (reduce) { p.breathe *= .3; p.lift *= .3; }
-    p.yaw = S.yaw + S.walk.face; p.size = S.size; p.feetY = S.feetY; p.asleep = S.asleep;
+    p.yaw = S.yaw + S.walk.face; p.size = lerp(S.size, walkingSize(), st); p.feetY = S.feetY; p.asleep = S.asleep;
     p.tint = care.lightsOff ? [.45, .5, .78] : app.classList.contains('night') ? [.88, .87, .96] : app.classList.contains('dusk') ? [1, .96, .9] : [1, 1, 1];
     return p;
   }
@@ -655,6 +710,7 @@
     touch(); canvas.focus({preventScroll: true});
     if (S.asleep) { say('Zzz… (the lights are off — tap Wake)', 3000); audio.snore(true); return; }
     const h = new Date().getHours();
+    S.nextIdle = performance.now() + 2600;
     playClip('hello'); setTimeout(() => audio.meow('hello'), 200);
     say(h < 12 ? 'Good morning! Pet me or talk to me.' : h < 18 ? 'Oh, hello! Pet me or talk to me.' : 'Evening! Pet me or talk to me.', 3800);
   });
