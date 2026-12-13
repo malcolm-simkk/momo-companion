@@ -32,14 +32,14 @@ function createMomo(canvas, bytes) {
       vec3 p=position,n=normal;
       if(part==3.){vec2 b=vec2(-.82,4.1);p.xy=rot(earL*.7)*(p.xy-b)+b;n.xy=rot(earL*.7)*n.xy;}
       if(part==4.){vec2 b=vec2(.82,4.1);p.xy=rot(-earR*.7)*(p.xy-b)+b;n.xy=rot(-earR*.7)*n.xy;}
-      if(part==2.){
+      if(part==12.){
         vec2 s=vec2(2.5,.45);float a=-paw*1.45;
         p.yz=rot(a)*(p.yz-s)+s;n.yz=rot(a)*n.yz;
-        p.x+=max(paw-.55,0.)*.55;vec2 sx=vec2(.45,2.5);p.xy=rot(wave*.35)*(p.xy-sx)+sx;n.xy=rot(wave*.35)*n.xy;
+        p.x-=max(paw-.55,0.)*.85;vec2 sx=vec2(-.45,2.5);p.xy=rot(wave*.35)*(p.xy-sx)+sx;n.xy=rot(wave*.35)*n.xy;
       }
       if(part==5.){float s=smoothstep(.42,1.,uv.y);s*=s;p.y+=tailLift*s*.95;p.x+=tailSway*s*.55;p.z+=tailLift*s*.25;}
-      if(walk>.5&&part==22.){vec3 c=vec3(0.,2.62,.06);p=(p-c)*vec3(.66,.7,.66);p.yz=rot(.72)*p.yz;n.yz=rot(.72)*n.yz;p+=vec3(0.,2.15,1.2);}
-      if(walk>.5&&part==23.){vec3 c=vec3(.6,2.2,.85);p=(p-c)*.62;p.yz=rot(-.35)*p.yz;n.yz=rot(-.35)*n.yz;p+=vec3(.25,1.7,1.95);}
+      if(walk>.5&&part==22.){vec3 c=vec3(0.,2.62,.06);p=(p-c)*vec3(.94,.92,.94);p.yz=rot(.72)*p.yz;n.yz=rot(.72)*n.yz;p+=vec3(0.,2.19,1.29);}
+      if(walk>.5&&part==23.){vec3 c=vec3(.6,2.2,.85);p=(p-c)*.86;p.yz=rot(-.35)*p.yz;n.yz=rot(-.35)*n.yz;p+=vec3(.24,1.81,2.03);}
       if(part==1.||part==3.||part==4.||part==6.){
         vec3 c=vec3(0.,2.95,0.);p-=c;
         p.xy=rot(head.z)*p.xy;n.xy=rot(head.z)*n.xy;
@@ -113,7 +113,7 @@ function createMomo(canvas, bytes) {
     if (/^Tail/.test(name)) return 5;
     if (/^Folded hind leg/.test(name)) return 8;
     if (/^Hind paw/.test(name)) return 9;
-    if (/^Foreleg and paw -1/.test(name)) return 12;
+    if (/^(Foreleg and paw -1|Paw pad)/.test(name)) return 12;
     if (/^Knitted neck wrap/.test(name)) return 22;
     if (/^Scarf end/.test(name)) return 23;
     if (group === 'paw') return 2;
@@ -265,8 +265,8 @@ function createMomo(canvas, bytes) {
       }
     }
     const t = (s.time || 0), sw = s.tailSway || 0, lf = s.tailLift || 0, wv = k => Math.sin(t * 2.2 - k * 2.4) * .18 * k;
-    const keys = [[0, 2.3, -1.5], [sw * .2 + wv(.2), 2.45, -1.85], [sw * .45 + wv(.45), 2.7 + lf * .2, -2.0], [sw * .7 + wv(.7), 3.25 + lf * .3, -1.95], [sw * .85 + wv(.85), 3.58 + lf * .3, -1.7], [sw + wv(1), 3.6 + lf * .3, -1.45]];
-    fillMesh(tailMesh, tubeFn(keys, [.3, .27, .24, .21, .17, .12]));
+    const keys = [[0, 2.3, -1.5], [sw * .2 + wv(.2), 2.45, -1.85], [sw * .45 + wv(.45), 2.7 + lf * .2, -2.0], [sw * .7 + wv(.7), 3.42 + lf * .3, -2.13], [sw * .85 + wv(.85), 3.96 + lf * .3, -1.82], [sw + wv(1), 3.92 + lf * .3, -1.35]];
+    fillMesh(tailMesh, tubeFn(keys, [.34, .38, .4, .4, .36, .29]));
   }
   const walker = [torsoMesh, ...LEGS.flatMap(l => [l.mesh, l.paw]), tailMesh];
   const mouth = fan([.32, .06, .09]), tongue = fan([.80, .42, .47]);
@@ -372,5 +372,5 @@ function createMomo(canvas, bytes) {
     const nx = x * L.sx + L.ox, ny = y * L.sy + L.oy;
     return {x: (nx + 1) / 2 * canvas.clientWidth, y: (1 - ny) / 2 * canvas.clientHeight, unit: L.fit / L.d};
   }
-  return {draw, pick, project, ready};
+  return {draw, pick, project, ready, motion: model.extras};
 }

@@ -13,9 +13,9 @@
   // ---------- load the 3D model ----------
   async function loadBytes() {
     if (/^https?:/.test(location.protocol)) {
-      try { const r = await fetch('momo.glb'); if (r.ok) return new Uint8Array(await r.arrayBuffer()); } catch {}
+      try { const r = await fetch('momo.glb?v=gif13'); if (r.ok) return new Uint8Array(await r.arrayBuffer()); } catch {}
     }
-    await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'model-data.js'; s.onload = res; s.onerror = rej; document.head.append(s); });
+    await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'model-data.js?v=gif13'; s.onload = res; s.onerror = rej; document.head.append(s); });
     const bin = atob(momoModelData), out = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out;
@@ -77,7 +77,7 @@
     yaw: 0, targetYaw: 0, lastDrag: -1e9, look: {x: 0, y: 0}, lookTarget: {x: 0, y: 0}, pointer: null, pointerAt: -1e9, glanceAt: 0,
     clip: null, asleep: false, nap: false, stroking: false, strokeDir: 0, strokeTick: 0, lastStroke: -1e9,
     lastInteract: T0, nextIdle: T0 + 9000, blinkAt: T0 + 2000, blinkEnd: 0, twitch: {L: -1e9, R: -1e9}, nextTwitch: T0 + 3000,
-    hearing: false, playback: null, ttsUntil: 0, pokes: [], down: null,
+    hearing: false, playback: null, ttsUntil: 0, down: null,
     play: {on: false, score: 0, lastToss: 0, ball: null}, size: .5, feetY: .86, started: false,
     walk: {mode: 'sit', stand: 0, x: 0, face: 0, gait: 0, amt: 0, plan: [], lastStroll: T0}
   };
@@ -99,13 +99,25 @@
 
   // ---------- clips ----------
   const CLIPS = {
-    hello: {dur: 2.2, fn: (k, s) => ({paw: ease(k * 4) * (1 - ease((k - .78) * 5)) * 1.15, wave: k > .2 && k < .8 ? Math.sin(s * 10) : 0, eyes: k > .15 && k < .8 ? 1 : 0, mouth: bump(k, .05, .4) * .7, headRoll: -.12, tailLift: .6, earL: -.15, earR: -.15})},
-    pokeHead: {dur: .9, fn: (k, s) => ({headPitch: .32 * bump(k, 0, .7), headRoll: .14 * Math.sin(s * 24) * (1 - k), earL: .6, earR: .6, eyes: k < .75 ? 1 : 0, squash: .05 * bump(k, 0, .4), mouth: bump(k, .05, .5) * .45})},
+    // The GIF waves at frames 22–25, jumps at 26–31 and bows at 32–38.
+    hello: {dur: .70, fn: k => {
+      const paw = ease(k * 3) * (1 - ease((k - .62) / .38));
+      return {paw: 1.15 * paw, wave: .85 * Math.sin(k * Math.PI * 3) * paw,
+        headRoll: -.10 * paw, tailLift: .45 * paw, mouth: .36 * bump(k)};
+    }},
+    bow: {dur: 1.08, fn: k => {
+      const dip = ease(k / .4) * (1 - ease((k - .4) / .48));
+      return {headPitch: .46 * dip, earL: .72 * dip, earR: .72 * dip,
+        eyes: dip, squash: .075 * dip, tailSway: .12 * dip};
+    }},
+    pawWash: {dur: .90, fn: k => {
+      const reach = bump(k);
+      return {paw: .70 * reach, headPitch: .23 * reach, headRoll: -.17 * reach,
+        headYaw: -.18 * reach, eyes: reach, mouth: .22 * reach};
+    }},
     earL: {dur: .55, fn: (k, s, b) => ({earL: b.earL + .7 * Math.sin(k * Math.PI * 4) * (1 - k), headRoll: -.07 * bump(k), eyes: k < .4 ? 1 : 0})},
     earR: {dur: .55, fn: (k, s, b) => ({earR: b.earR + .7 * Math.sin(k * Math.PI * 4) * (1 - k), headRoll: .07 * bump(k), eyes: k < .4 ? 1 : 0})},
-    pokeBelly: {dur: 1.05, fn: k => ({squash: .15 * bump(k, 0, .3) - .05 * bump(k, .3, .55), lift: .3 * bump(k, .3, .72), headPitch: -.16 * bump(k, 0, .9), eyes: k < .7 ? 1 : 0, mouth: bump(k, .08, .55) * .75, earL: .35, earR: .35, tailLift: .5 * bump(k)})},
     highFive: {dur: 1.6, fn: (k, s) => ({paw: ease(k * 3.2) * (1 - ease((k - .78) * 4.5)) * 1.2, wave: k > .35 && k < .75 ? .5 * Math.sin(s * 9) : 0, eyes: k > .3 ? 1 : 0, mouth: bump(k, .05, .45) * .55, headRoll: -.14, tailLift: .7 * bump(k), earL: -.12, earR: -.12})},
-    pokeTail: {dur: 1.6, fn: (k, s) => ({lift: 1.0 * bump(k, .08, .5), squash: .1 * bump(k, 0, .1) + .08 * bump(k, .5, .62), headYaw: k < .62 ? -.8 * ease(k * 3) : -.8 * (1 - ease((k - .62) / .38)), earL: .7, earR: .7, tailLift: 1.1 * bump(k, 0, .9), tailSway: .9 * Math.sin(s * 16) * (1 - k), mouth: bump(k, .12, .62) * .95, eyes: 0, lean: .09 * bump(k, .05, .55)})},
     yawn: {dur: 2.6, fn: k => { const o = ease(k / .38) * (1 - ease((k - .66) / .3)); return {mouth: o, eyes: k > .12 && k < .88 ? 1 : 0, headPitch: -.24 * o, earL: .4 * o, earR: .4 * o, headRoll: .06 * o}; }},
     groom: {dur: 3.4, fn: (k, s) => ({paw: .62 * ease(k * 5) * (1 - ease((k - .82) * 6)) + .05 * Math.sin(s * 7), headPitch: .2 * bump(k, 0, 1), headYaw: -.2 * bump(k), headRoll: -.1 * bump(k), eyes: k > .12 && k < .9 ? 1 : 0, mouth: k > .22 && k < .82 ? .28 + .2 * Math.sin(s * 14) : 0})},
     lookAround: {dur: 3.4, fn: k => ({headYaw: .6 * Math.sin(k * Math.PI * 2), headPitch: -.06, earL: -.15, earR: -.15})},
@@ -116,14 +128,40 @@
     refuse: {dur: 1.3, fn: (k, s) => ({headYaw: .5 * Math.sin(s * 12) * (1 - k), eyes: 1, earL: .35, earR: .35, mouth: 0})},
     catch: {dur: .8, fn: k => ({lift: .75 * bump(k, .1, .9), paw: 1.15 * bump(k, .05, .95), squash: .1 * bump(k, 0, .12) + .06 * bump(k, .88, 1), eyes: 0, mouth: bump(k, .2, .75) * .5, tailLift: .9 * bump(k), earL: -.2, earR: -.2})},
     miss: {dur: 1.1, fn: k => ({lean: .16 * bump(k), headYaw: -.45 * bump(k), headPitch: .2 * bump(k), earL: .55, earR: .55, mouth: bump(k, .3, .8) * .4, eyes: k > .5 ? 1 : 0})},
-    happyHop: {dur: 1.3, fn: k => ({lift: .38 * Math.abs(Math.sin(Math.PI * k * 2)), eyes: 1, mouth: .35 * bump(k), tailLift: .8, earL: -.12, earR: -.12, squash: .05 * bump(k, .45, .55)})},
+    happyHop: {dur: .84, fn: k => {
+      const flight = clamp((k - .12) / .72);
+      return {lift: .72 * 4 * flight * (1 - flight), eyes: k > .24 && k < .65 ? 1 : 0,
+        mouth: .32 * bump(k), tailLift: .7 * bump(k), earL: -.12, earR: -.12,
+        squash: .06 * (bump(k, 0, .18) + bump(k, .8, 1))};
+    }},
     wakeGrumpy: {dur: 1.8, fn: (k, s) => ({eyes: k < .12 || k > .8 ? 1 : 0, headPitch: .12, earL: .75, earR: .75, mouth: k > .25 && k < .62 ? .22 + .14 * Math.sin(s * 10) : 0, headRoll: .05})},
     complain: {dur: 2.0, fn: k => ({earL: .75, earR: .75, headPitch: .22 * bump(k), headRoll: -.08 * bump(k), mouth: bump(k, .15, .6) * .55, tailLift: 0, eyes: k > .62 ? 1 : 0})},
     pounce: {dur: .7, fn: k => ({lift: .35 * bump(k, .1, .7), squash: .12 * bump(k, 0, .15), headPitch: .15 * bump(k), earL: -.2, earR: -.2, eyes: 0, mouth: bump(k, .2, .6) * .4, tailLift: .6})},
-    annoyed: {dur: 1.6, fn: (k, s) => ({earL: .7, earR: .7, headYaw: .35 * Math.sin(s * 7) * bump(k), squash: .04, tailSway: 1.0 * Math.sin(s * 18), tailLift: .9, mouth: bump(k, .1, .5) * .8, eyes: 0})}
   };
+  // Interpolate joint samples at the GIF's original frame boundaries.
+  function gesture(track) {
+    const duration = track.holds.reduce((sum, ms) => sum + ms, 0);
+    return {dur: duration / 1000, fn(k) {
+      let time = k * duration, i = 0;
+      while (i < track.holds.length - 1 && time >= track.holds[i]) time -= track.holds[i++];
+      const weight = ease(time / track.holds[i]);
+      const pose = {};
+      for (const [joint, values] of Object.entries(track.channels)) {
+        pose[joint] = lerp(values[i], values[i + 1] ?? values[i], weight);
+      }
+      return pose;
+    }};
+  }
+  for (const [name, track] of Object.entries(momo.motion?.gestures || {})) {
+    CLIPS[name] = gesture(track);
+  }
+  const sourceTimes = momo.motion?.frameDurations;
+  const stridePeriod = sourceTimes ? sourceTimes.slice(6, 10).reduce((a,b) => a+b,0) / 1000 : .48;
+  const stepRate = run => 2 * Math.PI / (stridePeriod * (run ? .8 : 1));
+
   function playClip(name, onEnd) {
-    const c = CLIPS[name]; if (!c) return;
+    const c = CLIPS[name] || CLIPS[{curiousTilt:'lookAround', pawTap:'highFive', blink:'earL'}[name]];
+    if (!c) return;
     S.clip = {name, t0: performance.now(), dur: c.dur * 1000, fn: c.fn, onEnd};
   }
 
@@ -190,27 +228,25 @@
 
   // ---------- touch reactions ----------
   const LINES = {
-    head: ['Hey! Mind the glasses.', 'Ow — right on the thinking spot.', 'Boop received.', 'My ears! They’re very sensitive.'],
-    belly: ['Oof! That’s my snack storage.', 'Hehe, that tickles!', 'No belly rubs on a Monday.', 'Squish!'],
+    head: ['Right between the ears, please.', 'Mrrp. That feels nice.', 'A little bow for you.'],
+    belly: ['That tickles!', 'A belly rub! My favourite.'],
     paw: ['High five!', 'Paw-some.', 'Up top!', 'Beans for you.'],
-    tail: ['Hssss! Not the tail!', 'That’s attached to me, you know.', 'TAIL. IS. PRIVATE.'],
+    tail: ['See that little curl?', 'My tail says hello too.'],
     ear: ['That tickles!', 'Eep!', 'Did you hear something? Oh, it was you.'],
     stroke: ['Mmm, more please.', 'Right there. Perfect.', 'I could get used to this.', 'Purr-fect.']
   };
   function poke(zone, x, y) {
     touch(); audio.unlock();
-    const now = performance.now(); S.pokes = S.pokes.filter(t => now - t < 4000); S.pokes.push(now);
     if (S.asleep) {
       if (care.lightsOff) { playClip('wakeGrumpy', () => {}); audio.meow('grumpy'); say(pick(['Mmh… it’s dark. Sleepy time.', 'Five more minutes…', 'Zzz… tell me tomorrow.']), 2200); return; }
       wake(true); say('Whuh? I was only resting my eyes.'); return;
     }
-    if (S.pokes.length >= 6) { S.pokes = []; playClip('annoyed'); audio.hiss(.5); audio.meow('grumpy'); say(pick(['Okay, OKAY. I’m awake!', 'Too many pokes!', 'I’m going to file a complaint.'])); tickCare({joy: -3}); return; }
     for (let i = 0; i < 5; i++) particle('star', x, y, {dx: rand(-50, 50), dy: rand(-50, 30)});
-    if (zone === 'head') { playClip('pokeHead'); audio.meow('ouch', 1.05); say(pick(LINES.head)); tickCare({joy: 1}); addXP(1); }
+    if (zone === 'head') { playClip('bow'); audio.meow('mrrp'); say(pick(LINES.head)); tickCare({joy: 1}); addXP(1); }
     else if (zone === 'ear') { const h = momo.project(0, 4, 0, true); playClip(x < h.x ? 'earL' : 'earR'); audio.meow('mrrp', 1.2); say(pick(LINES.ear)); addXP(1); }
-    else if (zone === 'belly') { playClip('pokeBelly'); audio.meow('oof'); audio.thud(); say(pick(LINES.belly)); tickCare({joy: 1}); addXP(1); }
+    else if (zone === 'belly') { playClip('happyHop'); audio.meow('happy'); say(pick(LINES.belly)); tickCare({joy: 1}); addXP(1); }
     else if (zone === 'paw') { playClip('highFive'); setTimeout(() => { audio.blip(700, 1400, .12, .2); audio.meow('happy', 1.1); }, 300); say(pick(LINES.paw)); tickCare({joy: 2}); addXP(2); }
-    else if (zone === 'tail') { playClip('pokeTail'); audio.hiss(); setTimeout(() => audio.meow('ouch', .9), 250); say(pick(LINES.tail)); tickCare({joy: -2}); addXP(1); }
+    else if (zone === 'tail') { playClip('tailTap'); audio.meow('mrrp'); say(pick(LINES.tail)); tickCare({joy: 1}); addXP(1); }
   }
   function strokeStart() {
     touch(); audio.unlock();
@@ -312,6 +348,11 @@
     if (S.asleep) wake();
     const low = Object.entries({fullness: 'peckish', joy: 'a bit lonely', energy: 'sleepy'}).filter(([k]) => care[k] < 35).map(([, v]) => v);
     const rules = [
+      [/^(wave|jump|hop|bow|wash|tilt|tap|blink|walk|run)[!. ]*$/i, m => {
+        const command = m[1].toLowerCase();
+        if (command === 'walk' || command === 'run') return stroll(command === 'run');
+        playClip({wave:'hello',jump:'happyHop',hop:'happyHop',bow:'bow',wash:'pawWash',tilt:'curiousTilt',tap:'pawTap',blink:'blink'}[command]);
+      }],
       [/^(repeat|say)\s+(.+)/i, m => { speak(raw.replace(/^(repeat|say)\s+/i, ''), true); }],
       [/\b(hello|hi|hey|yo|morning|evening)\b/, () => { playClip('hello'); speak(pick(['Hello, you! I was just thinking about you.', 'Hi hi! My whiskers knew you were coming.'])); }],
       [/how are you|how r u|you ok/, () => speak(low.length ? `Honestly? A little ${low.join(' and ')}.` : 'Fluffy, fed and fabulous. Thanks for asking!')],
@@ -491,7 +532,7 @@
         if (Math.abs(w.face - faceT) < .12) {
           run = !!step.run; moving = true;
           const sp = (run ? 3.6 : 1.6) * clamp(.5 + care.energy / 100, .6, 1.2);
-          w.speed = sp; w.x += dir * Math.min(Math.abs(dx), sp * dt); w.gait += dt * (run ? 15 : 8.5);
+          w.speed = sp; w.x += dir * Math.min(Math.abs(dx), sp * dt); w.gait += dt * stepRate(run);
           if (Math.abs(step.x - w.x) < .01) w.plan.shift();
         }
       } else if (step.type === 'pause') {
@@ -517,7 +558,7 @@
     if (care.fullness < 25 && Math.random() < .6) { playClip('complain'); audio.meow('hungry'); say(pick(['My tummy is rumbling…', 'Is it dinner time? It feels like dinner time.']), 2600); return; }
     if (care.joy < 25 && Math.random() < .5) { playClip('complain'); audio.meow('sad'); say(pick(['Pet me? Just a little?', 'I missed you.']), 2400); return; }
     if (care.energy < 20 && Math.random() < .5) { playClip('yawn'); audio.meow('yawn'); return; }
-    const options = [['lookAround', 3], ['tailTap', 2], ['groom', 2], ['yawn', care.energy < 45 ? 3 : .8], ['earL', 1], ['earR', 1], ['attention', quiet > 35000 ? 1.6 : 0],
+    const options = [['lookAround', 2], ['curiousTilt', 2], ['pawTap', 1], ['tailTap', 2], ['groom', 1], ['pawWash', 1], ['bow', 1], ['yawn', care.energy < 45 ? 3 : .8], ['earL', 1], ['earR', 1], ['attention', quiet > 35000 ? 1.6 : 0],
       ['stroll', care.joy > 45 && care.energy > 35 ? 3.5 : care.energy > 20 ? .7 : 0], ['zoomies', care.joy > 80 && care.energy > 60 ? .8 : 0]];
     let r = Math.random() * options.reduce((n, o) => n + o[1], 0), choice = options[0][0];
     for (const [n, w] of options) { if ((r -= w) <= 0) { choice = n; break; } }
@@ -539,7 +580,10 @@
     else { if (now > S.glanceAt) { S.glanceAt = now + rand(2500, 6000); S.lookTarget = Math.random() < .45 ? {x: 0, y: 0} : {x: rand(-.3, .3), y: rand(-.1, .08)}; } lt = S.lookTarget; }
     S.look.x = lerp(S.look.x, lt.x, .07); S.look.y = lerp(S.look.y, lt.y, .07);
     // Blink and ear twitches.
-    if (now > S.blinkAt) { S.blinkEnd = now + 130; S.blinkAt = now + (Math.random() < .2 ? 260 : rand(2200, 6000)); }
+    if (now > S.blinkAt) { S.blinkEnd = now + (CLIPS.blink?.dur ?? .13) * 1000; S.blinkAt = now + (Math.random() < .2 ? 260 : rand(2200, 6000)); }
+    const blinkAmount = now >= S.blinkEnd ? 0 : CLIPS.blink
+      ? CLIPS.blink.fn(1 - (S.blinkEnd - now) / (CLIPS.blink.dur * 1000)).eyes : 1;
+
     if (now > S.nextTwitch) { S.twitch[Math.random() < .5 ? 'L' : 'R'] = now; S.nextTwitch = now + rand(2500, 8000); }
     const tw = side => { const k = (now - S.twitch[side]) / 380; return k < 1 ? .45 * Math.sin(k * Math.PI * 3) * (1 - k) : 0; };
     const droop = care.joy < 30 ? .35 : care.energy < 25 ? .2 : 0;
@@ -547,14 +591,14 @@
       Object.assign(p, {headYaw: 0, headPitch: .27 + .02 * Math.sin(t * .8), headRoll: .09, earL: .28, earR: .28, eyes: 1, tailLift: .02, tailSway: .08 * Math.sin(t * .4), mouth: 0});
     } else {
       Object.assign(p, {headYaw: S.look.x, headPitch: S.look.y + droop * .2, headRoll: .035 * Math.sin(t * .7), earL: .05 + droop + tw('L'), earR: .05 + droop + tw('R'),
-        tailSway: .22 * Math.sin(t * 1.1), tailLift: .12 + .08 * Math.sin(t * .7), eyes: now < S.blinkEnd ? 1 : 0, mouth: 0});
+        tailSway: .22 * Math.sin(t * 1.1), tailLift: .12 + .08 * Math.sin(t * .7), eyes: blinkAmount, mouth: 0});
     }
     Object.assign(p, {paw: 0, wave: 0, squash: 0, lift: 0, lean: 0, blush: 0});
     // States layered on top.
     if (S.stroking || now - S.lastStroke < 500) {
       Object.assign(p, {eyes: 1, headRoll: .14 * S.strokeDir, headPitch: -.1, headYaw: S.look.x * .3, earL: .28, earR: .28, tailLift: .55, tailSway: .45 * Math.sin(t * 3)});
     }
-    if (S.hearing) Object.assign(p, {headRoll: .17, headPitch: -.07, earL: -.28, earR: -.28, eyes: now < S.blinkEnd ? 1 : 0, tailLift: .35, mouth: 0});
+    if (S.hearing) Object.assign(p, {headRoll: .17, headPitch: -.07, earL: -.28, earR: -.28, eyes: blinkAmount, tailLift: .35, mouth: 0});
     if (S.playback) { const lv = S.playback.level(); p.mouth = clamp((lv - .008) * 7); p.headPitch -= .05 + p.mouth * .06; p.headRoll = .06 * Math.sin(t * 3); p.earL = p.earR = -.1; p.eyes = S.asleep ? 1 : p.eyes; }
     else if (now < S.ttsUntil || (synth?.speaking && S.ttsUntil)) { p.mouth = clamp(.25 + .45 * Math.abs(Math.sin(t * 13)) * (.6 + .4 * Math.sin(t * 5.3))); p.headPitch -= .04; }
     // Active clip.
@@ -568,11 +612,11 @@
     }
     const w = S.walk, st = ease(w.stand);
     p.walk = w.stand > .5 ? 1 : 0; p.posX = w.x; p.gait = w.gait; p.stride = w.amt; p.run = w.run; p.time = t;
-    p.strideLen = w.speed ? w.speed * (w.run ? .45 : .62) / ((w.run ? 15 : 8.5) / (Math.PI * 2)) : .75;
+    p.strideLen = w.speed ? w.speed * (w.run ? .45 : .62) / (stepRate(w.run) / (Math.PI * 2)) : .75;
     if (w.stand > .02 && w.stand < .98) { const k = w.stand; p.lift += .5 * Math.sin(Math.PI * k); p.squash += .06 * Math.sin(Math.PI * k * 2); }
     if (st > .01) {
       p.lift += Math.abs(Math.cos(w.gait * 2)) * .035 * w.amt; p.lean += Math.sin(w.gait) * .015 * w.amt;
-      p.headYaw = lerp(p.headYaw, 0, w.amt); p.headPitch = lerp(p.headPitch, -.05 + .03 * Math.sin(w.gait * 2), w.amt);
+      p.headYaw = lerp(p.headYaw, Math.sign(w.face) * .61, w.amt); p.headPitch = lerp(p.headPitch, -.05 + .03 * Math.sin(w.gait * 2), w.amt);
       if (!S.clip) { p.tailLift = .2 + .15 * Math.sin(t * 1.3); p.tailSway = .35 * Math.sin(t * (w.amt ? 3 : 1.4)); }
     }
     if (reduce) { p.breathe *= .3; p.lift *= .3; }
@@ -612,7 +656,7 @@
     if (S.asleep) { say('Zzz… (the lights are off — tap Wake)', 3000); audio.snore(true); return; }
     const h = new Date().getHours();
     playClip('hello'); setTimeout(() => audio.meow('hello'), 200);
-    say(h < 12 ? 'Good morning! Poke me, pet me, or talk to me.' : h < 18 ? 'Oh, hello! Poke me, pet me, or talk to me.' : 'Evening! Poke me, pet me, or talk to me.', 3800);
+    say(h < 12 ? 'Good morning! Pet me or talk to me.' : h < 18 ? 'Oh, hello! Pet me or talk to me.' : 'Evening! Pet me or talk to me.', 3800);
   });
   window.__momo = {stroll, chaseBall, S, care, playClip, poke, feed, startPlay, toss, setLights, say, speak, reply};
 })();

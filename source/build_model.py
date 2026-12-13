@@ -7,13 +7,27 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ROOT=Path(__file__).resolve().parents[1]
 TAU=2*np.pi
-art=np.asarray(Image.open(ROOT/'calm.png').convert('RGB'),float)
-happy=np.asarray(Image.open(ROOT/'happy.png').convert('RGB'),float)
+# Frame zero sets the seated proportions. Coordinates below are in the rig's
+# 409 x 650 modelling space. The GIF's lens centres lie at (71,69) and (117,69).
+gif=Image.open(ROOT/'momo.gif')
+timings=[]
+for frame in range(gif.n_frames):
+    gif.seek(frame)
+    timings.append(gif.info['duration'])
+def rig_frame(index,vertical_shift=0):
+    gif.seek(index)
+    rgba=gif.convert('RGBA').transform((409,650),Image.Transform.AFFINE,
+        (.337,0,25.75,0,.337,-6.5+vertical_shift),Image.Resampling.BICUBIC)
+    base=Image.new('RGB',rgba.size,(58,42,38))
+    base.paste(rgba,mask=rgba.getchannel('A'))
+    return np.asarray(base,float)
+art=rig_frame(0)
+happy=rig_frame(2,4)
 yy,xx=np.indices(art.shape[:2])
 def clean_face(pic):
     mask=np.zeros(xx.shape,bool)
     for cx in (135,222+50):
-        mask |= np.abs(np.hypot(xx-cx,yy-224)-46)<5.3
+        mask |= np.abs(np.hypot(xx-cx,yy-224)-46)<6.2
     mask |= ((xx>177)&(xx<232)&(yy>212)&(yy<233))
     mask |= ((abs(xx-204)>111)&(abs(xx-204)<131)&(abs(yy-224)<7))
     mask |= ((abs(xx-204)>127)&(yy>241)&(yy<295))
@@ -29,6 +43,9 @@ def clean_face(pic):
         out[fill]=acc[fill]/weight[fill,None];mask[fill]=False
     return out
 face=clean_face(art);smile=clean_face(happy)
+# Retain fine stitches from the matching high-resolution drawing.
+detail=np.asarray(Image.open(ROOT/'calm.png').convert('RGB'),float)
+art[310:480,85:320]=detail[310:480,85:320]
 def feather_polygon(points):
     m=Image.new('L',(409,650));ImageDraw.Draw(m).polygon(points,fill=255)
     return np.asarray(m.filter(ImageFilter.GaussianBlur(2.5)),float)[:,:,None]/255
@@ -67,6 +84,21 @@ def geom(fn,u,v):
 blob=bytearray()
 doc={'asset':{'version':'2.0','generator':'Momo Companion character builder'},'scene':0,'scenes':[{'nodes':[]}],
      'nodes':[],'meshes':[],'materials':[],'images':[],'textures':[],'samplers':[{'wrapS':10497,'wrapT':33071,'minFilter':9729,'magFilter':9729}],'bufferViews':[],'accessors':[]}
+# One sample per source frame, with the original nonuniform hold times.
+# Joint values are normalized or in radians, with lift in model units.
+def track(first, **channels):
+    count=len(next(iter(channels.values())))
+    assert all(len(values)==count for values in channels.values())
+    return dict(first=first,holds=timings[first:first+count],channels=channels)
+doc['extras']={'motionSource':'momo.gif','frameDurations':timings,'gestures':{
+    'blink':track(0,eyes=[0,.54,1,.43,0,0]),
+    'hello':track(22,paw=[0,1.17,1.19,0],wave=[0,-.36,.42,0],headRoll=[0,.05,-.07,0]),
+    'happyHop':track(26,lift=[0,.61,1.06,.62,0,0],squash=[.14,.15,.17,.14,.12,0],eyes=[0,0,1,0,0,0]),
+    'bow':track(32,headPitch=[0,.12,.27,.40,.26,.08,0],squash=[0,.04,.11,.17,.1,.02,0],earL=[0,.53,.97,1.12,.86,.32,0],earR=[0,.53,.97,1.12,.86,.32,0],eyes=[0,.1,.45,1,.72,.1,0]),
+    'curiousTilt':track(39,headRoll=[0,.1,.22,.13,.03,0],headPitch=[0,-.06,-.1,-.08,-.03,0]),
+    'pawTap':track(45,paw=[.1,.47,.05,.42,.05,0],headPitch=[.12,.17,.21,.18,.14,0]),
+    'pawWash':track(51,paw=[0,.69,.82,.85,.67,0],headRoll=[0,.12,.18,.21,.1,0],headPitch=[0,.08,.17,.21,.09,0],eyes=[0,.18,.6,1,.25,0])
+}}
 def view(data):
     blob.extend(bytes((-len(blob))%4));i=len(doc['bufferViews']);doc['bufferViews'].append({'buffer':0,'byteOffset':len(blob),'byteLength':len(data)});blob.extend(data);return i
 def accessor(data,kind,code,bounds=False):
@@ -111,6 +143,13 @@ def fur_paint(pic,edge=.34):
         base=np.array([58,44,40])*(.92+.17*np.maximum(0,-n[...,0,None]))
         return base*(1-weight)+source*weight
     return paint
+def coat(u,v,p,n):
+    # Preserve local coat shading around the legs, without baking other parts over them.
+    x,y,z=np.moveaxis(p,-1,0)
+    rgb=sample(art,x,y)
+    weight=smooth((n[...,2]-.28)/.55)*smooth((y-406)/35)*smooth((574-y)/25)
+    return np.array([62,45,40])+(np.clip(rgb,21,90)-[62,45,40])*weight[...,None]*.40
+
 def headpaint(u,v,p,n):
     out=fur_paint(face,.69)(u,v,p,n);closed=fur_paint(smile,.69)(u,v,p,n)
     x,y,_=np.moveaxis(p,-1,0)
@@ -119,12 +158,12 @@ def headpaint(u,v,p,n):
 def features(x,y,a):
     def bump(cx,cy,w,h):return np.exp(-((x-cx)/w)**2-((y-cy)/h)**2)
     return np.maximum(0,np.cos(a))**2*(16*bump(204,256,17,14)+10*bump(186,271,20,15)+10*bump(220,271,20,15)+7*bump(138,225,35,28)+7*bump(270,225,35,28))
-head=loft([(204,109,0,1,1),(204,116,0,41,38),(204,135,0,78,65),(204,163,1,110,90),(204,197,3,134,106),(202,231,5,147,116),(200,255,5,146,114),(200,278,4,137,105),(200,300,4,119,92),(200,317,3,95,73),(201,330,1,52,49),(202,337,0,1,1)],features)
+head=loft([(204,107,0,1,1),(204,116,0,41,38),(204,135,0,78,65),(204,163,1,110,90),(204,197,3,134,106),(202,231,5,147,116),(200,255,5,144,114),(200,278,4,134,105),(200,300,4,119,92),(200,317,3,95,73),(201,330,1,52,49),(202,337,0,1,1)],features)
 add('Cheeks, brow and muzzle',head,group='head',paint=headpaint,res=(1152,512),faces=(112,72))
 for side in [-1,1]:
     cx=lambda off:204+side*off
     def cup(x,y,a):return -19*np.maximum(0,np.cos(a))**4*np.clip((y-42)/35,0,1)
-    ear=loft([(cx(126),41,-26,1,1),(cx(126),45,-26,14,9),(cx(121),59,-24,30,17),(cx(111),85,-21,43,25),(cx(99),123,-19,54,29),(cx(89),159,-19,63,31),(cx(84),188,-22,62,33),(cx(81),214,-25,43,23),(cx(79),227,-29,1,1)],cup)
+    ear=loft([(cx(120),36,-26,1,1),(cx(120),40,-26,14,9),(cx(114),59,-24,32,17),(cx(105),85,-21,47,25),(cx(99),123,-19,54,29),(cx(89),159,-19,63,31),(cx(84),188,-22,62,33),(cx(81),214,-25,43,23),(cx(79),227,-29,1,1)],cup)
     def earpaint(u,v,p,n):
         x,y,z=np.moveaxis(p,-1,0);s=sample(art,x,y);front=smooth(n[...,2]/.55)*smooth((189-y)/25)*(s[...,2]<145)
         return (1-front[...,None])*[62,46,42]+s*front[...,None]
@@ -135,17 +174,24 @@ add('Sloping chest and rump',body)
 for side in [-1,1]:
     x=lambda d:201+side*d
     thigh=loft([(x(72),398,-38,2,2),(x(78),424,-45,36,46),(x(83),462,-49,52,60),(x(85),505,-49,63,74),(x(85),546,-39,60,71),(x(82),573,-24,48,60),(x(80),591,-12,22,35),(x(78),597,-10,2,2)])
-    add('Folded hind leg '+str(side),thigh)
-    leg=loft([(x(58),363,42,2,2),(x(56),387,45,37,37),(x(51),427,49,43,38),(x(43),475,61,36,34),(x(34),519,72,29,31),(x(29),548,83,24,27),(x(28),562,92,26,29),(x(28),582,96,25,30),(x(28),593,92,14,22),(x(28),597,90,2,3)])
-    add('Foreleg and paw '+str(side),leg,group='paw' if side==1 else 'body')
+    add('Folded hind leg '+str(side),thigh,paint=coat)
+    leg=loft([(x(58),363,42,2,2),(x(56),387,45,37,37),(x(51),427,49,43,38),(x(45),475,61,38,34),(x(34),519,72,29,31),(x(29),548,83,24,27),(x(28),562,92,28,29),(x(28),582,96,25,30),(x(28),593,92,14,22),(x(28),597,90,2,3)])
+    add('Foreleg and paw '+str(side),leg,paint=coat,group='paw' if side==1 else 'body')
     foot=loft([(x(78),545,11,1,1),(x(79),555,18,23,38),(x(79),576,27,30,46),(x(77),593,25,27,40),(x(76),600,22,2,2)])
     add('Hind paw '+str(side),foot)
-tail=tube([(170,527,-122),(218,552,-138),(286,553,-117),(332,529,-73),(346,525,-18),(342,550,43),(315,578,92),(265,595,122),(211,595,133),(185,590,132),(166,587,129)],lambda t:29*np.sqrt(np.clip(np.minimum(t*14,(1-t)*13),0,1))*(.94+.14*np.sin(np.pi*t)))
+# Pink pads on the underside of the waving paw, visible in frames 23 and 24.
+pads=material('Rose paw beans',(204,127,116))
+for index,(dx,dz,r,y0) in enumerate([(0,-5,11,596),(-12,9,5,593),(0,14,5,593),(12,9,5,593)]):
+    def pad(u,v):
+        angle=u*TAU;lat=(v-.5)*np.pi
+        return np.stack((173+dx+r*np.cos(lat)*np.sin(angle),y0+4*np.sin(lat),92+dz+r*.85*np.cos(lat)*np.cos(angle)),axis=-1)
+    add('Paw pad '+str(index),pad,pads,faces=(20,14))
+tail=tube([(170,527,-122),(218,552,-138),(286,553,-117),(332,529,-73),(350,525,-18),(342,550,43),(315,578,92),(265,595,122),(211,595,133),(185,590,132),(174,587,129)],lambda t:27*np.sqrt(np.clip(np.minimum(t*14,(1-t)*13),0,1))*(.94+.14*np.sin(np.pi*t)))
 add('Tail curled around paws',tail,faces=(30,108))
 # Wrap follows a sloping centreline; the hem is a separate rounded rectangular solid.
 def collar(u,v):
     a=TAU*u;b=TAU*v;r=np.cos(b)
-    return np.stack((204+(101+17*r)*np.sin(a),361-23*np.sin(a)*np.cos(a)+35*np.sin(b),6+(83+17*r)*np.cos(a)),axis=-1)
+    return np.stack((204+(103+19*r)*np.sin(a),356-28*np.sin(a)*np.cos(a)+35*np.sin(b),6+(83+17*r)*np.cos(a)),axis=-1)
 def wool(u,v,p,n):
     x,y,z=np.moveaxis(p,-1,0);a=sample(art,231+20*(1-abs((u*28)%2-1)),441+17*(1-abs((v*7)%2-1)))
     val=sample(art,x,y);w=smooth((n[...,2]-.20)/.52)[...,None]*sample(collar_mask,x,y)
@@ -155,7 +201,7 @@ def hem(u,v):
     a=TAU*u;b=np.pi*(v-.5)
     sp=lambda x,p:np.sign(x)*abs(x)**p
     h=71*sp(np.sin(b),.50);r=sp(np.cos(b),.50)
-    return np.stack((264+53*r*sp(np.sin(a),.6)+.11*h,404+h-8*r*np.sin(a),85+13*r*sp(np.cos(a),.58)+.04*h),axis=-1)
+    return np.stack((264+54*r*sp(np.sin(a),.6)+.11*h,404+h-8*r*np.sin(a),85+13*r*sp(np.cos(a),.58)+.04*h),axis=-1)
 def hempaint(u,v,p,n):
     x,y,z=np.moveaxis(p,-1,0);a=sample(art,x,y);w=smooth(n[...,2]/.6)[...,None]*sample(tab_mask,x,y)
     return w*a+(1-w)*sample(art,232+20*u,439+17*v)

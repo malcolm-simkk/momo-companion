@@ -140,9 +140,11 @@ svg{display:block}
 .fine{font-size:12.5px;color:var(--muted);font-weight:600}
 .pill{display:inline-block;margin-top:8px;padding:12px 22px;border-radius:40px;background:var(--plum);color:#fff;font-weight:800;box-shadow:0 4px 0 var(--plum-deep)}
 .pill:active{transform:translateY(2px);box-shadow:0 2px 0 var(--plum-deep)}
-.start{background:radial-gradient(80% 70% at 50% 40%,#4a2d3acc,#1c1311f2)}
+.start{background:radial-gradient(80% 70% at 50% 40%,#583a42,#211617)}
 .startCard{text-align:center;background:transparent;box-shadow:none;color:#f6e7d2}
-.startCard img{width:84px;filter:sepia(1) saturate(2) hue-rotate(-10deg) brightness(1.3)}
+.startCard img{display:block;margin:auto;width:min(192px,38vw);height:clamp(85px,27dvh,208px);object-fit:contain;filter:drop-shadow(0 7px 6px #120a093d)}
+.start{overflow-y:auto}
+@media(max-height:550px){.start{padding:6px}.startCard{padding:8px}.startCard h1{font-size:30px}.startCard p{margin-bottom:8px}.start .fine{display:none}}
 .startCard h1{font:700 clamp(40px,7vw,64px)/1 var(--display);margin:8px 0 12px;letter-spacing:-.02em;color:#fbf0e0}
 .startCard p{margin:0 auto 18px;max-width:340px;font-weight:600;color:#e6d3bd}
 .pill.big{font-size:18px;padding:15px 30px;background:var(--gold);color:var(--espresso);box-shadow:0 5px 0 #a37a4c}

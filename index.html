@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Momo’s Nook — talk to Momo the cat</title>
-<meta name="description" content="Momo is a little 3D cat in glasses and a scarf. Poke him, stroke him, feed him, play yarn, and talk — he repeats what you say.">
+<meta name="description" content="Momo is a little 3D cat in glasses and a scarf. Pet him, feed him, play yarn, and talk — he repeats what you say.">
 <meta name="theme-color" content="#3b2a26">
 <link rel="icon" href="signature.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=gif13">
 </head>
 <body>
 <div id="app" class="day">
@@ -119,7 +119,7 @@
       <ul>
         <li><b>Talk</b> — switch on the mic and speak. Momo listens, then repeats you in his squeaky voice.</li>
         <li><b>Stroke</b> — drag across his head. Keep going and he purrs.</li>
-        <li><b>Poke</b> — tap his head, belly, ears, paw (high five!) or tail (careful).</li>
+        <li><b>Pet</b> — tap his head, belly, ears or tail. Tap a paw for a high five.</li>
         <li><b>Turn him</b> — drag beside him to spin him round in 3D.</li>
         <li><b>Feed</b>, <b>Play</b> yarn, or turn the <b>Lights</b> off for a nap.</li>
         <li>Look after his Tummy, Joy and Energy, and your friendship level grows.</li>
@@ -131,16 +131,19 @@
 
   <div class="start" id="start">
     <div class="startCard">
-      <img src="signature.png" alt="">
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcset="calm.png">
+        <img src="momo.gif" alt="Momo in his gold glasses and plum scarf">
+      </picture>
       <h1>Momo’s Nook</h1>
-      <p>A small cat with big glasses. Poke him, stroke him, feed him — and talk, he’ll repeat every word.</p>
+      <p>A small cat with big glasses. Pet him, feed him — and talk, he’ll repeat every word.</p>
       <button class="pill big" id="go" disabled>Say hello to Momo</button>
       <p class="fine" id="loadNote">Warming up the room…</p>
     </div>
   </div>
 </div>
-<script src="model.js?v=7"></script>
+<script src="model.js?v=gif13"></script>
 <script src="momo-audio.js?v=7"></script>
-<script src="companion.js?v=7"></script>
+<script src="companion.js?v=gif13"></script>
 </body>
 </html>
